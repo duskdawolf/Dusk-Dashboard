@@ -14,7 +14,7 @@
 
 ## Architecture reviews
 
-Phase 0, 17 December 2026 — [Markdown report](architecture/PHASE-0.md) · [HTML report](architecture/PHASE-0.html)
+Phase 0, revision 2 · Clean operational schema and selective retention — [Markdown report](architecture/PHASE-0.md) · [HTML report](architecture/PHASE-0.html)
 
 This public edition records the Alpha v31.2 baseline and proposed roadmap. Download the HTML file to view the interactive contents and rendered diagrams offline.
 
