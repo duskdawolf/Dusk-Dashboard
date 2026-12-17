@@ -124,7 +124,6 @@ const CONFIG = {
       "state_code",
       "published",
       "route_visible",
-      "route_order",
       "event_theme",
       "find_me_notes",
       "appearance_mode",

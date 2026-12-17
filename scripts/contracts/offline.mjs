@@ -15,9 +15,9 @@ globalThis.fetch = net.Socket.prototype.connect = tls.connect = dns.lookup = den
 syncBuiltinESMExports();
 afterEach(() => assert.equal(attempts, 0, "outbound attempts"));
 
-export const fixture = { tables: {}, reads: [], writes: [], user: null };
+export const fixture = { tables: {}, reads: [], writes: [], user: null, client: null };
 beforeEach(() => {
-  Object.assign(fixture, { tables: {}, reads: [], writes: [], user: null });
+  Object.assign(fixture, { tables: {}, reads: [], writes: [], user: null, client: null });
   process.env.DUSK_ADMIN_EMAILS = "";
   process.env.NEXT_PUBLIC_SITE_URL = "https://example.invalid";
   process.env.DUSK_HOME_TIMEZONE = "America/New_York";
@@ -59,13 +59,14 @@ export const db = {
 };
 
 globalThis.contractDb = db;
+globalThis.contractClient = () => fixture.client;
 globalThis.contractUser = () => ({ data: { user: fixture.user } });
 const mocks = {
   "next/navigation": "export function redirect(){throw new Error('Unexpected redirect')}",
   "next/server": "export const NextResponse = Response, NextRequest = Request",
   "@/lib/supabase/server": `
     export const createAdminSupabaseClient = () => globalThis.contractDb;
-    export const createUserSupabaseClient = () => ({auth:{getUser:globalThis.contractUser}});
+    export const createUserSupabaseClient = () => globalThis.contractClient() ?? ({auth:{getUser:globalThis.contractUser}});
     export const supabaseAdminConfigured = () => true, supabasePublicConfigured = () => true;
   `,
   "@/lib/alpha7/supabase-admin": "export const createAlpha7SupabaseAdmin = () => globalThis.contractDb",

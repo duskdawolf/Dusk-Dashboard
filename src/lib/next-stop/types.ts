@@ -15,7 +15,6 @@ export type RawEvent = Record<string, unknown> & {
   id: string;
   owner_user_id?: string | null;
   route_visible?: boolean | null;
-  route_order?: number | null;
   event_theme?: string | null;
   find_me_notes?: string | null;
   appearance_mode?: string | null;
@@ -50,7 +49,6 @@ export type RouteEvent = {
   startAt: string | null;
   endAt: string | null;
   routeVisible: boolean;
-  routeOrder: number | null;
   eventTheme: string | null;
   findMeNotes: string | null;
   appearanceMode: string | null;

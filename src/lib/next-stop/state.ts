@@ -1,4 +1,5 @@
 import { createAlpha7SupabaseAdmin } from "@/lib/alpha7/supabase-admin";
+import { buildWhereToFindDusk } from "@/lib/alpha31/where-to-find-dusk";
 import { buildSourceHash } from "./hash";
 import { getRouteContext } from "./route-context";
 import type {
@@ -17,7 +18,8 @@ export async function getNextStopState(
   eventId: string,
 ): Promise<NextStopState> {
   const route = await getRouteContext(eventId);
-  const hash = buildSourceHash(route);
+  const { nextStopLines } = await buildWhereToFindDusk(eventId, "operator");
+  const hash = buildSourceHash(route, nextStopLines);
   const raw = route.current.raw as RawEvent;
 
   const storedHash =
@@ -77,7 +79,7 @@ export async function getNextStopState(
     generatedAt,
     copy:
       raw.next_stop_copy && typeof raw.next_stop_copy === "object"
-        ? (raw.next_stop_copy as NextStopCopy)
+        ? { ...(raw.next_stop_copy as NextStopCopy), findMeItems: nextStopLines }
         : null,
 
     backgroundUrl,

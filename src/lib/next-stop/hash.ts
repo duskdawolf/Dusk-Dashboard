@@ -10,7 +10,6 @@ function fingerprint(event: RouteEvent) {
     startAt: event.startAt,
     endAt: event.endAt,
     routeVisible: event.routeVisible,
-    routeOrder: event.routeOrder,
     eventTheme: event.eventTheme,
     findMeNotes: event.findMeNotes,
     appearanceMode: event.appearanceMode,
@@ -21,13 +20,14 @@ function fingerprint(event: RouteEvent) {
   };
 }
 
-export function buildSourceHash(route: RouteContext) {
+export function buildSourceHash(route: RouteContext, findMeItems: string[]) {
   return createHash("sha256")
     .update(
       JSON.stringify({
         previous: route.previous.map(fingerprint),
         current: fingerprint(route.current),
         next: route.next.map(fingerprint),
+        findMeItems,
         generator: "alpha-v30-openai-full-poster-1",
       }),
     )

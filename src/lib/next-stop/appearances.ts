@@ -3,7 +3,6 @@ const attendance = ["hosting", "performing", "going", "maybe", "not_going"];
 type Appearance = {
   id: string;
   attendance_status: string;
-  next_stop_priority: number | null;
   starts_at: string;
   show_in_find_dusk: boolean;
   feature_on_next_stop: boolean;
@@ -11,7 +10,6 @@ type Appearance = {
 
 export function compareAppearances(a: Appearance, b: Appearance) {
   return attendance.indexOf(a.attendance_status) - attendance.indexOf(b.attendance_status)
-    || (b.next_stop_priority ?? 0) - (a.next_stop_priority ?? 0)
     || Date.parse(a.starts_at) - Date.parse(b.starts_at)
     || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }

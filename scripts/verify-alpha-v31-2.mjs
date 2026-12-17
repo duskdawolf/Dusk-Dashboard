@@ -227,69 +227,9 @@ check("worker behavior suite", () => {
     throw new Error(result.stderr || "Worker suite failed");
 });
 if (process.argv.includes("--database")) {
-  const container = `dusk-v312-test-${process.pid}`;
-  const docker = ["--host=unix:///var/run/docker.sock"];
-  const dockerEnv = { ...process.env };
-  for (const k of [
-    "DOCKER_HOST",
-    "DOCKER_CONTEXT",
-    "DOCKER_TLS",
-    "DOCKER_TLS_VERIFY",
-    "DOCKER_CERT_PATH",
-  ])
-    delete dockerEnv[k];
-  function run(args, input) {
-    const r = spawnSync("docker", [...docker, ...args], {
-      input,
-      encoding: "utf8",
-      maxBuffer: 8_000_000,
-      env: dockerEnv,
-    });
-    if (r.status !== 0)
-      throw new Error(r.stderr || r.stdout || "Docker failed");
-    return r.stdout;
-  }
+  const { start, stop, sql } = await import("./integration/postgres.mjs");
   try {
-    // No ports, no Internet, no mounted production data. Trust is local to this fixture.
-    run([
-      "run",
-      "-d",
-      "--name",
-      container,
-      "--network",
-      "none",
-      "-e",
-      "POSTGRES_HOST_AUTH_METHOD=trust",
-      "postgres:17-alpine",
-    ]);
-    let ready = false;
-    for (let i = 0; i < 60; i++) {
-      const r = spawnSync(
-        "docker",
-        [...docker, "exec", container, "pg_isready", "-U", "postgres"],
-        { encoding: "utf8", env: dockerEnv },
-      );
-      if (r.status === 0) {
-        ready = true;
-        break;
-      }
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    assert.ok(ready, "isolated PostgreSQL ready");
-    const sql = (text) =>
-      run(
-        [
-          "exec",
-          "-i",
-          container,
-          "psql",
-          "-U",
-          "postgres",
-          "-v",
-          "ON_ERROR_STOP=1",
-        ],
-        text,
-      );
+    await start();
     sql(
       fs.readFileSync("scripts/fixtures/alpha-v31-2-prerequisites.sql", "utf8"),
     );
@@ -310,10 +250,7 @@ if (process.argv.includes("--database")) {
         ),
     );
   } finally {
-    spawnSync("docker", [...docker, "rm", "-f", container], {
-      encoding: "utf8",
-      env: dockerEnv,
-    });
+    stop();
   }
 } else
   console.log(
