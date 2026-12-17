@@ -7,6 +7,7 @@ const links = [
   { href: "/dashboard", label: "Overview" },
   { href: "/dashboard/events", label: "Events" },
   { href: "/dashboard/convention-directory", label: "Convention Directory" },
+  { href: "/dashboard/donk-toss", label: "Donk Toss" },
   { href: "/dashboard/media", label: "Media" },
   { href: "/dashboard/case-studies", label: "Case Studies" },
   { href: "/dashboard/posts", label: "Social Ops" },

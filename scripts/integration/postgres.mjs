@@ -43,7 +43,7 @@ export function sql(input) {
 
 // Keep the first transaction open, then prove that a different backend
 // is actually blocked on it. A merely sequential replay must fail this test.
-export async function race(statement) {
+export async function race(statement, competingStatement = statement) {
   const clients = [];
   const connect = () => {
     const proc = spawn("docker", [local, ...psql()], { env, timeout: 20000 });
@@ -66,7 +66,7 @@ export async function race(statement) {
     a.proc.stdin.write("begin;\n" + statement + "\n");
     await once(a.proc.stdout, "data", { signal: AbortSignal.timeout(5000) });
     const b = connect();
-    b.proc.stdin.end("set application_name = 'activation_b';\n" + statement + "\n");
+    b.proc.stdin.end("set application_name = 'activation_b';\n" + competingStatement + "\n");
     for (let i = 0; i < 60; i++) {
       if (sql("select count(*) from pg_stat_activity where application_name='activation_b' and cardinality(pg_blocking_pids(pid))>0") === "1") {
         a.proc.stdin.end("commit;\n");
