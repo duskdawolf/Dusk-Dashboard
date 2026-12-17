@@ -93,7 +93,12 @@ type Entry = { match_id: string; seq: number; recorded_at: string } & (
   | { kind: "score"; receipt: Receipt & { paper?: string } }
 );
 export type Snapshot = {
-  session: z.infer<typeof schedule> & { id: string; visibility: string; project_deployment_id: string };
+  session: z.infer<typeof schedule> & {
+    submission?: string;
+    id: string;
+    visibility: string;
+    project_deployment_id: string;
+  };
   editionName: string;
   editionId: string;
   projectId: string;
@@ -104,6 +109,8 @@ export type Snapshot = {
     preview: ReturnType<typeof createDraw> | null;
     rules: SessionRules;
     broadcast: boolean;
+    venue_mode?: "off" | "auto" | "championship" | "bracket" | "standby";
+    hold_seconds?: number;
     signed_at: string | null;
     capacity: number;
     seeding: Preview["seeding"];

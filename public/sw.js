@@ -62,3 +62,22 @@ self.addEventListener("notificationclick", (event) => {
       }),
   );
 });
+
+// Only the referee navigation has an offline shell. Never cache a private
+// response, assignments, projector data, commands or acknowledgement receipts.
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.mode !== "navigate" || request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname !== "/donk-toss/referee") return;
+  event.respondWith(fetch(request).catch(() => new Response(
+    `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Referee offline</title><style>
+    body{background:#120f20;color:#fff;font:18px/1.6 system-ui;padding:8vw;max-width:30rem;margin:auto}
+    h1,a{color:#ffad70}a{display:block;padding:1rem;border:2px solid;border-radius:1rem}</style>
+    <h1>Referee offline</h1><p>Scoring is locked. Keep this tab open. Reconnect to check the last confirmed score and any pending input before resuming.</p>
+    <p>For paper play, ask Master Control to freeze the court. Record the confirmed revision and number each throw with a second official.</p>
+    <a href="">Reconnect and check court</a></html>`,
+    { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
+  )));
+});

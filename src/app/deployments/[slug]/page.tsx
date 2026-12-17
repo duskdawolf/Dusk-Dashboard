@@ -1,3 +1,4 @@
+import { Archive } from "@/components/donk-toss/Archive";
 import { DeploymentImage } from "@/components/convention-directory/DeploymentImage";
 import { ConventionInformation } from "@/components/convention-directory/ConventionInformation";
 import Link from "next/link";
@@ -90,6 +91,7 @@ export default async function DeploymentPage({
         alt={event.title}
         className="mt-8 max-h-[480px] w-full rounded-3xl object-cover"
       />
+      {event.conventionEditionId && <Archive embedded edition={event.conventionEditionId}/>}
       {event.convention ? (
         <div className="mt-6">
           <ConventionInformation edition={event.convention} />

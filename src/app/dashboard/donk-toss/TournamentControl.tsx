@@ -132,6 +132,14 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
       <header>
         <div className="eyebrow">Master Control · Special Projects</div>
         <h2 className="text-3xl font-black">Furry Donk Toss Live</h2>
+        <div className="mt-3 flex gap-4">
+          <a href="/donk-toss/preview" className="button-secondary">
+            Try synthetic preview
+          </a>
+          <a href="/donk-toss/referee" className="button-secondary">
+            Referee remote
+          </a>
+        </div>
       </header>
       {message && (
         <p role="alert" className="sticky top-2 z-10 rounded-xl bg-rose-950 p-4">
@@ -259,12 +267,78 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
               />
             )}
             {current && t?.draw_id && !t.preview && (
-              <MatchDesk
-                current={current}
-                send={send}
-                projectAction={projectAction}
-                courtAction={courtAction}
-              />
+              <>
+                <form
+                  key={selected + t.venue_mode + t.hold_seconds}
+                  className="panel space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fields = new FormData(e.currentTarget);
+                    const mode = String(fields.get("mode"));
+                    if (
+                      mode !== "off" &&
+                      !confirm(
+                        "Enable this session on signed-in venue displays? Confirm the room audience is authorized.",
+                      )
+                    )
+                      return;
+                    void run(async () => {
+                      await request("/api/donk-toss/venue", {
+                        sessionId: selected,
+                        seq: t.seq,
+                        mode,
+                        hold: Number(fields.get("hold")),
+                      });
+                      await open(link, selected);
+                    });
+                  }}
+                >
+                  <h3 className="text-xl font-bold">Venue display · {t.venue_mode ?? "off"}</h3>
+                  <p>
+                    Only signed-in operators assigned to this session can open the projector. Confirm the
+                    audience and room before enabling it. Public coverage is separate.
+                  </p>
+                  <div className="flex flex-wrap gap-3 items-end">
+                    <label className="form-label">
+                      Display mode
+                      <select className="form-input" name="mode" defaultValue={t.venue_mode ?? "off"}>
+                        <option value="off">Off</option>
+                        <option value="auto">Automatic arena</option>
+                        <option value="standby">Standby</option>
+                        <option value="bracket">Bracket</option>
+                        <option value="championship">Championship focus</option>
+                      </select>
+                    </label>
+                    <label className="form-label">
+                      Winner hold (seconds)
+                      <input
+                        type="number"
+                        min="3"
+                        max="20"
+                        required
+                        name="hold"
+                        className="form-input"
+                        defaultValue={t.hold_seconds ?? 6}
+                      />
+                    </label>
+                    <button className="button-primary">Apply mode</button>
+                    <a
+                      target="_blank"
+                      rel="noopener"
+                      className="button-secondary"
+                      href={"/donk-toss/arena?sessionId=" + selected}
+                    >
+                      Open projector
+                    </a>
+                  </div>
+                </form>
+                <MatchDesk
+                  current={current}
+                  send={send}
+                  projectAction={projectAction}
+                  courtAction={courtAction}
+                />
+              </>
             )}
           </fieldset>
         )}

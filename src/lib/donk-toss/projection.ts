@@ -42,6 +42,7 @@ export function refereeSnapshot(s: Snapshot, court: string) {
   const actions = s.actions.filter((a) => a.match_id === game?.id);
   return {
     sessionId: s.session.id,
+    title: s.session.title,
     court,
     assignment: grant.assignment,
     rules: s.tournament.rules,
@@ -54,6 +55,9 @@ export function refereeSnapshot(s: Snapshot, court: string) {
           A: alias(game.a),
           B: alias(game.b),
           status: gameStatus(game),
+          slot: game.slot,
+          stage: game.setup?.stage,
+          paperOpen: !!game.supervisor && game.supervisor !== grant.referee,
           revision: game.revision,
           state: game.state,
           winner: alias(game.winner),
@@ -64,6 +68,10 @@ export function refereeSnapshot(s: Snapshot, court: string) {
                   {
                     id: a.receipt.request.id,
                     kind: a.receipt.request.command.kind,
+                    target:
+                      a.receipt.request.command.kind === "undo"
+                        ? a.receipt.request.command.targetId
+                        : undefined,
                     revision: a.receipt.state.revision,
                   },
                 ]
@@ -82,6 +90,27 @@ export function publicProjection(s: Snapshot, window: Window = {}) {
   const t = s.tournament;
   if (!t?.broadcast || !t.draw_id || s.session.audience !== "all" || s.session.visibility !== "public")
     return null;
+  return scoreboard(s, window);
+}
+
+// Called only after the operator RPC has rechecked actor and deployment scope.
+// Venue approval cannot be passed to publicProjection by a caller.
+export function venueProjection(s: Snapshot) {
+  const t = s.tournament;
+  if (
+    !t?.draw_id ||
+    !t.venue_mode ||
+    t.venue_mode === "off" ||
+    s.session.submission !== "accepted" ||
+    !s.session.starts_at ||
+    !["all", "restricted"].includes(s.session.audience)
+  )
+    return null;
+  return { ...scoreboard(s, {}), mode: t.venue_mode, hold: t.hold_seconds ?? 6 };
+}
+
+function scoreboard(s: Snapshot, window: Window) {
+  const t = s.tournament!;
   const label = new Map(s.players.map((p, i) => [p.id, p.consent ? p.alias : "Seed " + (i + 1)]));
   const name = (id: string | null) => (id ? label.get(id) : null);
   const byId = new Map(s.matches.map((m) => [m.id, m]));
@@ -185,6 +214,10 @@ export function publicProjection(s: Snapshot, window: Window = {}) {
   return {
     sessionId: s.session.id,
     title: s.session.title,
+    edition: s.editionName,
+    stages: t.rules.stages,
+    mode: "auto" as "auto" | "championship" | "bracket" | "standby",
+    hold: 6,
     projectId: s.projectId,
     linkId: s.session.project_deployment_id,
     editionId: s.editionId,
@@ -198,10 +231,15 @@ export function publicProjection(s: Snapshot, window: Window = {}) {
         : s.matches.some((m) => m.setup)
           ? "live"
           : "ready",
-    courts: s.courts.map((c) => c.court),
+    courts: s.courts.map((c) => c.court).sort((a, b) => Number(a) - Number(b)),
     matches,
     champion: name(champion),
     runnerUp: name(runner),
     feed: { items, hasMore: plays.length > limit },
   };
 }
+
+export type Board = NonNullable<ReturnType<typeof publicProjection>>;
+export type BoardGame = Board["matches"][number];
+export type Play = Board["feed"]["items"][number];
+export type RemoteState = NonNullable<ReturnType<typeof refereeSnapshot>>;
