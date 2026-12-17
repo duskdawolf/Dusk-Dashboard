@@ -11,7 +11,6 @@ const ALLOWED = new Set([
   "suiting_mode",
   "show_in_find_dusk",
   "feature_on_next_stop",
-  "next_stop_priority",
   "reminder_enabled",
   "reminder_minutes_before",
   "source",

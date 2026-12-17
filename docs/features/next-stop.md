@@ -31,10 +31,9 @@ Generating an image does not create a Social Ops post or publish to any provider
 
 ## Current render pipeline
 
-1. [Route context](../../src/lib/next-stop/route-context.ts) selects route-visible events,
-   ordered by `route_order` only when every selected row has one; otherwise by date/name.
-   It includes up to two previous and two next stops. An explicitly requested hidden
-   current event is inserted into the context. `published` is not a route filter.
+1. [Route context](../../src/lib/next-stop/route-context.ts) includes up to two previous and
+   two next published, route-visible events ordered by start instant then stable ID.
+   An explicitly requested current event is inserted for preview.
 2. [Copy generation](../../src/lib/next-stop/copy.ts) calls OpenAI Responses with a strict
    JSON schema and `store: false`. Event name/location/dates and `findMeItems` are assigned
    by application code. Find-me facts come from the shared
@@ -81,7 +80,7 @@ one-year Storage cache headers. History inserts and event updates are separate o
 [State](../../src/lib/next-stop/state.ts) computes staleness from the
 [source hash](../../src/lib/next-stop/hash.ts) or a newer saved background. The hash includes
 route-event identity, dates, location, theme, find-me notes, appearance/suiting, visibility,
-order, and the renderer revision string. Status values are `not_generated`, `generating`,
+effective appearance lines and the renderer revision string. Status values are `not_generated`, `generating`,
 `generated`, `stale`, `failed`; validation is separate (`not_run`, `passed`, `failed`, `error`).
 
 Required schema history: [Alpha 7 foundation](../../supabase/migrations/20261001_v26_alpha7_next_stop_generator.sql),
@@ -101,10 +100,7 @@ The v30 SQL explicitly marks existing posters stale for regeneration.
   public by bucket design. Keep private lodging/travel/confirmation facts out of poster copy.
 - Failed validation does **not** block persistence, download, or public Storage access.
   Model QA is advisory and should not be described as guaranteed exact typography.
-- The source hash does not include sub-event rows, saved copy, wording mode, or brand/model
-  settings. Copy/settings actions explicitly mark stale, but sub-event edits alone are not
-  detected. Normal renders, including `refresh_all`, reuse saved `findMeItems`; regenerate
-  copy when those facts change. No automatic refresh/publication is provided here.
+- Saved copy receives current appearance lines at preview time. A change marks the old poster stale without regenerating or publishing anything. Existing images using the previous hash will also appear stale. The hash omits wording mode, other saved copy and brand/model settings.
 - [compose.tsx](../../src/lib/next-stop/compose.tsx) retains the historical Sharp +
   `ImageResponse` text/mascot/logo composition path. The current generator does not call it;
   its placement/scale controls do not drive the v30 final image-edit layout.

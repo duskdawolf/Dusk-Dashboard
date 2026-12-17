@@ -340,7 +340,7 @@ export async function renderNextStopFromBackground(
   return {
     imageUrl: uploaded.imageUrl,
     imagePath: uploaded.imagePath,
-    sourceHash: buildSourceHash(route),
+    sourceHash: buildSourceHash(route, copy.findMeItems),
     copy,
     prompt: generated.prompt,
     imageModel: generated.model,

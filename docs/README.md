@@ -23,6 +23,7 @@ This public edition records the Alpha v31.2 baseline and proposed roadmap. Downl
 | Topic | Document |
 | --- | --- |
 | Official Series/Edition directory, review and refresh | [Convention Directory](features/convention-directory.md) |
+| Permanent projects, edition links, sessions and scoped referees | [Project operations](features/project-sessions.md) |
 | Event identity and deployment lifecycle | [Events / Deployments](features/events-deployments.md) |
 | Personal planning workspace | [Deployment Ops](features/deployment-ops.md) |
 | Scores, state transitions and competing legacy paths | [Readiness and automatic lifecycle](features/readiness-lifecycle.md) |

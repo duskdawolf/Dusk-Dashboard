@@ -9,15 +9,9 @@ function dateValue(event: RouteEvent) {
 }
 
 function sorted(events: RouteEvent[]) {
-  const useOrder =
-    events.length > 0 && events.every((event) => event.routeOrder !== null);
-
-  return [...events].sort((a, b) => {
-    if (useOrder) return (a.routeOrder ?? 0) - (b.routeOrder ?? 0);
-    const dates = dateValue(a) - dateValue(b);
-    if (dates !== 0) return dates;
-    return a.title.localeCompare(b.title);
-  });
+  return [...events].sort((a, b) =>
+    dateValue(a) - dateValue(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
 }
 
 export async function getRouteContext(eventId: string): Promise<RouteContext> {
@@ -31,7 +25,7 @@ export async function getRouteContext(eventId: string): Promise<RouteContext> {
   if (currentError || !currentRow) throw currentError ?? new Error("Event not found");
   const current = normalizeEvent(currentRow as RawEvent);
 
-  let query = supabase.from("events").select("*").eq("route_visible", true);
+  let query = supabase.from("events").select("*").eq("route_visible", true).eq("published", true);
   if (current.ownerUserId) {
     query = query.or(
       `owner_user_id.eq.${current.ownerUserId},owner_user_id.is.null`,

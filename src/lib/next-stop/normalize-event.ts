@@ -21,8 +21,6 @@ export function normalizeEvent(raw: RawEvent): RouteEvent {
       text(raw, "ends_at") ??
       text(raw, "end_date"),
     routeVisible: raw.route_visible !== false,
-    routeOrder:
-      typeof raw.route_order === "number" ? raw.route_order : null,
     eventTheme: text(raw, "event_theme"),
     findMeNotes: text(raw, "find_me_notes"),
     appearanceMode: text(raw, "appearance_mode"),

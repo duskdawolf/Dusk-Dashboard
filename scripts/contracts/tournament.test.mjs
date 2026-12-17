@@ -1,79 +1,108 @@
-import test, { beforeEach } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { fixture, db } from "./offline.mjs";
-const { projectWorkspace, tournamentContext } = await import("./tournament.mjs");
+import { fixture } from "./offline.mjs";
+const { createClient } = await import("@supabase/supabase-js");
+const { GET, POST } = await import("@/app/api/admin/projects/route");
+const { GET: assignments } = await import("@/app/api/projects/referee-sessions/route");
 const { conventionForDeployment } = await import("@/lib/convention-directory/server");
 
-const edition = {
-  id: "12345678-1234-1234-1234-123456789001", series_id: "series", edition_key: "winter",
-  edition_year: 2027, verified_at: "2026-01-01T00:00Z", status: "scheduled",
-  start_at: "2027-01-01T00:00Z", name: "Synthetic Convention",
-};
-const second = { ...edition, id: "12345678-1234-1234-1234-123456789002", edition_key: "summer" };
-const pending = { ...edition, id: "12345678-1234-1234-1234-123456789003", verification_status: "needs_review" };
-const project = { id: "donk", published: true };
-const pair = { id: "winter-donk", project_id: project.id, edition_id: edition.id, active: true };
-const sessions = ["Tournament", "After Dark"].map((title, index) => ({
-  id: "s" + index, title, project_deployment_id: pair.id, notes: "private",
-  starts_at: "2027-01-01T18:00Z", ends_at: "2027-01-01T19:00Z",
-}));
-const grants = sessions.map((s, i) => ({ session_id: s.id, court_id: "A", user_id: "u" + i, active: true }));
-const context = (links = [pair], rows = sessions, id = edition.id, parent = project) =>
-  tournamentContext(db, parent, id, links, rows);
-beforeEach(() => {
-  // Only the official projection exists in the double. No events, preps or writes.
-  fixture.tables.public_convention_editions = [edition, second];
-});
-test("both entry points resolve one link and two sessions without personal deployment access", async () => {
-  const result = await context();
-  assert.deepEqual(result.project.links, [result.workspace.id]);
-  assert.deepEqual(result.convention.links, result.project.links);
-  assert.deepEqual(result.workspace, { id: pair.id, editionId: edition.id, projectId: project.id, sessions: ["s0", "s1"] });
-  assert.deepEqual(projectWorkspace({ id: "independent" }, [pair]).links, []);
-  assert.deepEqual(fixture.reads, ["public_convention_editions"]);
+const projectId = "12345678-1234-4234-9234-123456789001";
+const editionId = "12345678-1234-4234-9234-123456789002";
+const linkId = "12345678-1234-4234-9234-123456789003";
+const actor = { id: "12345678-1234-4234-9234-123456789004", email: "one@example.invalid" };
+const command = body => POST({ json: async () => body });
+const activate = { action: "activate", projectId, editionId };
+const draft = { action: "createSession", owner: { linkId }, session: { title: "Tournament" } };
+
+// Record the real SDK's request construction in memory. The SQL tests cover
+// execution, scope and locking. No PostgREST service or account is contacted.
+function signIn(role, reply = () => ({})) {
+  const calls = [];
+  fixture.user = actor;
+  fixture.tables.profiles = [{ id: actor.id, role }];
+  fixture.client = createClient("https://example.invalid", "unused", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: async (url, init) => {
+        const { pathname, searchParams } = new URL(url);
+        calls.push({ pathname, searchParams, body: init.body && JSON.parse(init.body) });
+        return Response.json(reply(pathname));
+      },
+    },
+  });
+  fixture.client.auth.getUser = globalThis.contractUser;
+  return calls;
+}
+
+test("activation uses only the canonical project and edition RPC under the caller's session", async () => {
+  const calls = signIn("admin", () => linkId);
+  const result = await command(activate);
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { id: linkId });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].pathname, "/rest/v1/rpc/activate_project_deployment");
+  assert.deepEqual(calls[0].body, { p_project_id: projectId, p_edition_id: editionId });
   assert.deepEqual(fixture.writes, []);
 });
-test("same year does not imply identity, mismatched and duplicate pairs or sessions fail closed", async () => {
-  const other = { ...pair, id: "other", edition_id: second.id };
-  assert.equal((await context([pair, other], [], second.id)).workspace.id, "other");
-  for (const links of [[], [other], [{ ...pair, active: false }], [pair, { ...pair, id: "duplicate" }]])
-    await assert.rejects(context(links), /active pair/);
-  await assert.rejects(context([pair], [{ ...sessions[0], project_deployment_id: other.id }]), /scope/);
-  await assert.rejects(context([pair], [sessions[0], sessions[0]]), /scope/);
+
+test("client-supplied actor, second owner, copied facts and invalid times are rejected before writes", async () => {
+  const calls = signIn("admin");
+  for (const bad of [
+    { ...activate, operatorId: actor.id }, { ...activate, start_at: "2027-01-14" },
+    { ...activate, eventId: linkId }, { ...draft, owner: { projectId, linkId } },
+    { ...draft, session: { ...draft.session, visibility: "public" } },
+    { ...draft, session: { ...draft.session, starts_at: "2027-01-14T09:00:00Z" } },
+  ]) assert.equal((await command(bad)).status, 400);
+  assert.equal((await GET(new Request(`https://example.invalid/?projectId=${projectId}&editionId=${editionId}`))).status, 400);
+  assert.equal(calls.length, 0);
 });
-test("unverified, cancelled or undated editions cannot activate, non-conventions stay independent", async () => {
-  await assert.rejects(context([], [], pending.id), /Official/);
-  for (const change of [{ status: "cancelled" }, { start_at: null }]) {
-    fixture.tables.public_convention_editions = [{ ...edition, ...change }];
-    await assert.rejects(context(), /Official/);
+
+test("viewers cannot manage, editors can submit private drafts but cannot activate links", async () => {
+  assert.equal((await command(activate)).status, 403);
+  assert.equal((await assignments()).status, 401);
+  signIn("viewer");
+  assert.equal((await command(draft)).status, 403);
+  const calls = signIn("editor");
+  assert.equal((await command(activate)).status, 403);
+  assert.equal((await command(draft)).status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].pathname, "/rest/v1/sessions");
+  assert.deepEqual(calls[0].body, {
+    project_deployment_id: linkId, title: "Tournament", starts_at: null, ends_at: null,
+    room: null, visibility: "private", audience: "pending", submission: "draft",
+  });
+});
+
+test("all workspace requests select sessions through the same foreign key and filter the selected parent", async () => {
+  for (const [param, value, column] of [
+    ["linkId", linkId, "id"], ["projectId", projectId, "project_id"], ["editionId", editionId, "edition_id"],
+  ]) {
+    const calls = signIn("admin", path => {
+      if (path.endsWith("/project_deployments"))
+        return [{ id: linkId, edition_id: editionId, project_id: projectId, sessions: [] }];
+      if (path.endsWith("/projects")) return [{ id: projectId }];
+      if (path.endsWith("/public_convention_editions")) return [{ id: editionId }];
+      return [];
+    });
+    const result = await GET(new Request(`https://example.invalid/?${param}=${value}`));
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).links[0].id, linkId);
+    assert.equal(calls[0].searchParams.get(column), "eq." + value);
+    assert.match(calls[0].searchParams.get("select"), /sessions\(id,title/);
+    assert.ok(calls.every(c => !/events|con_preps/.test(c.pathname)));
   }
+});
+
+test("referee lookup only uses the caller-filtered view, with no shared cache", async () => {
+  const calls = signIn("viewer", () => []);
+  const result = await assignments();
+  assert.equal(result.status, 200);
+  assert.match(result.headers.get("cache-control"), /no-store/);
+  assert.deepEqual(calls.map(c => c.pathname), ["/rest/v1/my_referee_sessions"]);
+});
+
+test("other event types stay independent from official editions", async () => {
   const meetup = { event_type: "meetup" };
-  assert.equal((await conventionForDeployment(db, meetup)).convention_edition_id, null);
-  await assert.rejects(conventionForDeployment(db, { ...meetup, convention_edition_id: edition.id }), /non-con/);
-});
-test("each official can score only their active session and court, including after reassignment", async () => {
-  const { session } = await context();
-  for (const grant of grants) {
-    const actor = { role: "referee", userId: grant.user_id };
-    for (const row of sessions)
-      assert.equal(Boolean(session(actor, row.id, "A", grants)?.score), row.id === grant.session_id);
-    assert.equal(session(actor, grant.session_id, "B", grants), null);
-    assert.equal(session(actor, grant.session_id, "A", [{ ...grant, active: false }]), null);
-    assert.equal(session(actor, grant.session_id, "A", [{ ...grant, user_id: "replacement" }]), null);
-  }
-  const operator = { role: "operator", userId: "op", linkIds: [pair.id] };
-  assert.ok(session(operator, "s0").manage);
-  assert.equal(session({ ...operator, linkIds: ["another"] }, "s0"), null);
-  assert.equal(session(operator, "missing"), null);
-});
-test("public projection requires every publication gate, valid times and explicit audience", async () => {
-  const published = { ...pair, visibility: "public" };
-  const live = { ...sessions[0], visibility: "public", audience: "all" };
-  const read = async (link, row, parent) =>
-    (await context([link], [row], edition.id, parent)).session({ role: "public" }, row.id);
-  assert.equal(await read(pair, live), null);
-  assert.equal(await read(published, live, { ...project, published: false }), null);
-  for (const patch of [{ visibility: "private" }, { visibility: "unlisted" }, { audience: "restricted" }, { ends_at: null }])
-    assert.equal(await read(published, { ...live, ...patch }), null);
-  assert.deepEqual(await read(published, live), { id: live.id, title: live.title, startsAt: live.starts_at });
+  assert.equal((await conventionForDeployment(null, meetup)).convention_edition_id, null);
+  await assert.rejects(conventionForDeployment(null, { ...meetup, convention_edition_id: editionId }), /non-con/);
 });

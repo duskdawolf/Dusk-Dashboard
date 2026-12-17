@@ -1,6 +1,6 @@
 # Operational contracts
 
-Run `npm test` with Node 24. The tests use synthetic rows and intercept network access before loading application modules. The directory reader and publishing job loader run against an in-memory query double. Tournament and inventory contracts are executable specifications. Neither writes a record or enables a route.
+Run `npm test` with Node 24. The tests use synthetic rows and intercept network access before loading application modules. The directory reader and publishing job loader run against an in-memory query double. Project route tests exercise the SDK with an in-memory transport. The inventory contract performs no writes.
 
 ## Read-only dependency inventory
 
@@ -16,8 +16,8 @@ Collect only redacted, stable identifiers and evidence flags in an access-contro
 
 Set `complete` only after tracing all sources. Aggregate any attempt into `attempted` and any prior approval, receipt, publication, unresolved provider state or outside use into `externalEvidence`. Absence of a field means unknown. Only an isolated never-approved, never-attempted draft can enter review. Review confers no deletion authority. An uncertain delivery stays on hold for provider reconciliation. Retain the whole publishing graph at first cutover.
 
-## R1 integration tests still required
+## R1 database checks
 
-- Verify the existing canonical edition from official evidence. Exercise concurrent activation and unique project/edition links in a disposable database. Confirm no personal deployment or prep write, with two independent private sessions and a standalone project.
-- Resolve operators and current referee assignments on the server. Enforce the same scope in the database and transaction. Test direct denied reads, concurrent reassignment, restricted audiences, revocation and mobile reconnect against real handlers. R0 tests the policy without live endpoints.
-- Keep production cutover and exact reset scope under separate explicit approvals. Require a recoverable backup including object bytes and a verified isolated restore before any destructive operation.
+Run `npm run test:database` for the [isolated project and session tests](../integration/project-sessions.test.mjs).
+See [setup and scope](../../docs/features/project-sessions.md). Actual tournament scoring, concurrent match writes and mobile reconnect tests belong to the match and display releases.
+Keep production cutover and exact reset scope under separate explicit approvals. Require a recoverable backup including object bytes and a verified isolated restore before any destructive operation.
