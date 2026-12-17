@@ -26,6 +26,7 @@ This public edition records the Alpha v31.2 baseline and proposed roadmap. Downl
 | Permanent projects, edition links, sessions and scoped referees | [Project operations](features/project-sessions.md) |
 | Furry Donk Toss Live rules, replay and R2 verification | [Scoring engine](features/donk-toss-scoring.md) |
 | Master Control, independent tournaments, receipts, safe feeds and R3 verification | [Tournament operations](features/donk-toss-operations.md) |
+| Arena, referee remote, Live Center, archive, preview and R4 verification | [Live tournament products](features/donk-toss-live.md) |
 | Event identity and deployment lifecycle | [Events / Deployments](features/events-deployments.md) |
 | Personal planning workspace | [Deployment Ops](features/deployment-ops.md) |
 | Scores, state transitions and competing legacy paths | [Readiness and automatic lifecycle](features/readiness-lifecycle.md) |

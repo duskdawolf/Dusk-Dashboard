@@ -44,6 +44,7 @@ before(async () => {
     "grant select,update on projects,convention_editions,profiles,project_deployments,session_referees,sessions to service_role; grant insert on sessions to service_role;",
   );
   sql(file("supabase/migrations/20261219_donk_toss_tournaments.sql"));
+  sql(file("supabase/migrations/20261220_donk_toss_display.sql"));
   sql(`insert into profiles values ('${user(6)}','viewer'),('${user(7)}','viewer'),('${user(8)}','viewer');
     update convention_editions set verification_status='official',verified_at=now(),website_url='https://example.invalid/test';`);
   personal = personalState();
@@ -613,6 +614,108 @@ test("authenticated HTTP boundary rechecks the caller and uses trusted evidence 
       200,
     );
     assert.equal(match(snapshot(third), 2).manual, true);
+  } finally {
+    delete db.rpc;
+  }
+});
+
+test("an approved projector can show restricted and private finals while public discovery, brackets, scores and feeds stay closed", async () => {
+  const { fixture, db } = await import("../contracts/offline.mjs");
+  const venue = await import("@/app/api/donk-toss/venue/route");
+  const spectator = await import("@/app/api/donk-toss/live/route");
+  const directory = await import("@/app/api/donk-toss/directory/route");
+  const sid = initialize(2, { link: standalone, courts: 1 });
+  const get = (q = {}) =>
+    new Request("https://example.invalid/?" + new URLSearchParams({ sessionId: sid, ...q }));
+  const setMode = async (mode, seq = snapshot(sid).tournament.seq) =>
+    venue.POST(
+      new Request("https://example.invalid/", {
+        method: "POST",
+        body: JSON.stringify({ sessionId: sid, seq, mode, hold: 7 }),
+      }),
+    );
+  const owner = { id: admin, email: "operator@example.invalid" };
+  fixture.client = { auth: { getUser: globalThis.contractUser }, from: db.from };
+  fixture.tables.profiles = [
+    { id: admin, role: "admin" },
+    { id: user(2), role: "editor" },
+  ];
+  fixture.tables.sessions = [{ id: sid }];
+  fixture.tables.events = [];
+  // Deliberately stale first-stage eligibility for the target; the final SQL gates must still deny it.
+  fixture.tables.public_project_sessions = [sid, first, second, other].map((id) => ({ id }));
+  db.rpc = async (name, args) => {
+    try {
+      return { data: call(name, args), error: null };
+    } catch (error) {
+      return { data: null, error: { code: error.message.match(/\b(42501|P0001)\b/)?.[1] } };
+    }
+  };
+  try {
+    fixture.user = owner;
+    assert.equal((await venue.GET(get())).status, 404);
+    assert.equal((await setMode("championship")).status, 409);
+    assign(snapshot(sid), [1]);
+    grant(sid, 1, 4);
+    beginMatch(sid, 1);
+    legs(sid, 1, "feet", "miss");
+    const game = match(snapshot(sid), 1);
+    assert.equal((await setMode("bracket")).status, 409);
+    assert.equal((await setMode("standby")).status, 409);
+    assert.equal((await setMode("auto", 0)).status, 409);
+    assert.equal((await setMode("auto")).status, 200);
+    assert.equal((await venue.GET(get())).status, 200);
+    assert.equal(published(sid), null);
+    publish(sid);
+    assert.equal((await spectator.GET(get())).status, 200);
+    assert.equal((await setMode("championship")).status, 200);
+    for (const policy of ["audience='restricted'", "audience='all',visibility='private'"]) {
+      sql("update sessions set " + policy + " where id='" + sid + "'");
+      fixture.user = owner;
+      const response = await venue.GET(get());
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      const board = await response.json();
+      assert.equal(board.mode, "championship");
+      assert.equal(board.hold, 7);
+      assert.equal(board.matches[0].id, game.id);
+      assert.deepEqual(board.matches[0].score, { A: 2, B: 0 });
+      assert.deepEqual(board.feed.items.at(-1).net, { points: 2, side: "A" });
+      assert.equal(board.matches[0].B, "Seed 2");
+      assert.doesNotMatch(JSON.stringify(board), /Player 2|referee|actorId|request|assignment|receipt/);
+      assert.equal((await spectator.GET(get())).status, 404);
+      fixture.user = { id: user(2), email: "editor@example.invalid" };
+      assert.equal((await venue.GET(get())).status, 404);
+      assert.equal((await setMode("off")).status, 404);
+      fixture.user = null;
+      assert.equal((await venue.GET(get())).status, 404);
+      assert.equal((await setMode("auto")).status, 404);
+      assert.equal(
+        sql("set role anon; select count(*) from public_project_sessions where id='" + sid + "'"),
+        "0",
+      );
+      assert.equal(published(sid), null);
+      for (const query of [{}, { matchId: game.id }, { court: "1", after: 0 }, { before: 99, limit: 1 }]) {
+        const hidden = await spectator.GET(get(query));
+        assert.equal(hidden.status, 404);
+        assert.equal(hidden.headers.get("cache-control"), "private, no-store");
+        assert.deepEqual(await hidden.json(), { error: "Tournament unavailable." });
+      }
+      const rows = await (await directory.GET()).json();
+      assert.ok(!rows.some((r) => r.id === sid));
+      assert.deepEqual(new Set(rows.map((r) => r.id)), new Set([first, second, other]));
+      assert.ok(
+        rows
+          .filter((r) => r.linkId === link)
+          .every((r) => r.editionId === edition && r.status === "completed"),
+      );
+      assert.equal(rows.find((r) => r.id === other).linkId, standalone);
+    }
+    fixture.user = owner;
+    assert.equal((await setMode("off")).status, 200);
+    assert.equal((await venue.GET(get())).status, 404);
+    assert.equal(match(snapshot(sid), 1).revision, game.revision);
+    assert.equal(personalState(), personal);
   } finally {
     delete db.rpc;
   }
