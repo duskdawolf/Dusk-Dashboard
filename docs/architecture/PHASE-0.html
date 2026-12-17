@@ -1,0 +1,1089 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dusk Induskries | Phase 0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#233949;font:16px/1.56 system-ui,sans-serif}nav{position:fixed;top:0;bottom:0;width:280px;background:#102b3f;color:white;overflow:auto;padding:26px 21px 70px}nav b{color:#83e6c8;letter-spacing:.12em;font-size:12px}nav a{display:block;color:#acc6d4;text-decoration:none;line-height:1.4;font-size:13px;margin:6px 0;padding:2px 5px;border-radius:4px}nav .h2{color:white;font-weight:680;margin-top:18px}nav .h3{padding-left:17px}nav a:hover,nav a:focus{background:#20516b;color:white}main{margin-left:280px;padding:48px 5vw 160px;max-width:1450px}h1,h2,h3{letter-spacing:-.032em;line-height:1.16;color:#102b3f}h1{font-size:clamp(34px,4vw,63px);max-width:810px;margin:0 0 18px}h2{margin:62px 0 22px;border-top:3px solid #18947c;padding-top:22px;font-size:31px}h3{margin:42px 0 14px;font-size:23px}main a{color:#006b66;text-underline-offset:3px}main p,li{max-width:90ch}li{margin:.48em 0}main>p:first-of-type{color:#597080}strong{color:#102b3f}code,pre{font: .91em/1.55 ui-monospace,monospace;background:#eff4f7;border-radius:3px}code{overflow-wrap:anywhere}pre{overflow:auto;padding:22px}pre code{font-size:1em}.scroll{overflow:auto;margin:22px 0}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;line-height:1.47;min-width:740px}th{background:#14374c;color:white;font-weight:600}th,td{padding:12px 13px;vertical-align:top;border-bottom:1px solid #dbe6ea;overflow-wrap:anywhere}th:first-child{width:19%}td:first-child{font-weight:600;color:#153d51}tr:nth-child(even){background:#f4f8f9}tr:hover td{background:#e3f4ee}figure{margin:16px 0;padding:18px;background:#f6f9fb}svg{width:100%;max-height:490px}h2:target,h3:target{color:#007561}#decision-brief+p{border-left:4px solid #13a78c;padding:17px 23px;background:#eaf7f3;font-size:18px}
+@media(max-width:950px){nav{position:relative;width:100%;padding:18px 25px}nav .h3{display:none}nav .h2{margin-top:6px}main{margin:0;padding:32px 20px}h2{font-size:25px}}
+@media print{nav{display:none}main{margin:0;padding:0}body{font-size:10pt}h2{break-before:page}#decision-brief{break-before:auto}tr,figure{break-inside:avoid}table{font-size:8pt;min-width:0}.scroll,pre{overflow:visible}pre{white-space:pre-wrap}th{color:#102b3f;background:#e2eeee}a{text-decoration:none}}
+</style><nav><b>DUSK  /  PHASE 0 · PUBLIC</b><a class="h2" href="#decision-brief">Decision brief</a><a class="h2" href="#a--current-architecture-and-evidence">A · Current architecture and evidence</a><a class="h3" href="#scope-and-evidence">Scope and evidence</a><a class="h3" href="#runtime-and-active-paths">Runtime and active paths</a><a class="h3" href="#current-data-flow">Current data flow</a><a class="h3" href="#automation-responsibilities">Automation responsibilities</a><a class="h3" href="#social-dispatch-and-chaos-preservation-baseline">Social Dispatch and Chaos preservation baseline</a><a class="h2" href="#b--ownership-duplication-and-conflict-register">B · Ownership, duplication and conflict register</a><a class="h2" href="#c--target-architecture">C · Target architecture</a><a class="h3" href="#relationships">Relationships</a><a class="h3" href="#smallest-viable-schema-in-order">Smallest viable schema, in order</a><a class="h3" href="#workspaces-and-public-composition">Workspaces and public composition</a><a class="h3" href="#task-scoring-proposal-for-review">Task scoring proposal for review</a><a class="h3" href="#social-ai-and-scheduler-design">Social, AI and scheduler design</a><a class="h3" href="#donk-toss-live-release-design">Donk Toss Live release design</a><a class="h2" href="#d--functional-preservation-matrix">D · Functional preservation matrix</a><a class="h2" href="#e--risks-and-dependencies">E · Risks and dependencies</a><a class="h2" href="#f--migration-and-implementation-roadmap">F · Migration and implementation roadmap</a><a class="h3" href="#migration-protocol-for-every-ticket">Migration protocol for every ticket</a><a class="h3" href="#milestones-and-discrete-tickets">Milestones and discrete tickets</a><a class="h2" href="#g--proposed-architecture-decisions-and-approvals">G · Proposed architecture decisions and approvals</a><a class="h3" href="#release-gates-for-the-ane-lead">Release gates for the ANE lead</a><a class="h3" href="#first-implementation-assignment-for-review">First implementation assignment for review</a><a class="h2" href="#verification-appendix">Verification appendix</a><a class="h3" href="#verification-log">Verification log</a></nav><main><h1 id="dusk-induskries--phase-0-architecture-review">Dusk Induskries · Phase 0 architecture review</h1>
+<p><strong>Public edition · 17 December 2026 · Alpha v31.2</strong></p>
+<p>This redacted edition preserves the architectural decisions, diagrams, functional requirements and implementation plan. It omits live account information, production inventories, private planning details, run histories, and specific security findings. <strong>CURRENT</strong> describes the audited code. <strong>PLANNED</strong> identifies proposals requiring review. This is a design reference and does not authorize deployment or removal of any feature.</p>
+<h2 id="decision-brief">Decision brief</h2>
+<p><strong>Retain one Next.js application and one Supabase publishing queue.</strong> Adopt the Convention Directory as the source of official facts, with a single participation record per edition. Build the minimum tournament workflow independently of broader task and public-site changes.</p>
+<p>Use ANE 2027 as the planning example. The proposed tournament path needs one permanent project, one edition relationship, and two independent sessions. A planning example does not announce an appearance or confirm a schedule.</p>
+<p>Start with an isolated authorization regression suite. In parallel, obtain approved event facts and versioned game rules. Verify scoring and recovery before releasing referee controls. Preserve historical URLs and provider receipts throughout the transition.</p>
+<h2 id="a--current-architecture-and-evidence">A · Current architecture and evidence</h2>
+<h3 id="scope-and-evidence">Scope and evidence</h3>
+<p>The <a href="https://github.com/duskdawolf/Dusk-Dashboard/tree/438e7b6ec4d1476d1002e6bdf8ba97caed0af175">audited revision</a> is the reference for this report. The review covered source, SQL, documentation, tests, public pages, and available infrastructure through read-only inspection. Installed adapters alone do not establish account authorization or successful delivery. The review did not send a live post or exercise authenticated production writes.</p>
+<p>See the <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/docs/README.md">knowledge base</a>, <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/docs/architecture.md">architecture</a>, <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/docs/data-model.md">data model</a> and <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/docs/setup.md">setup instructions</a>.</p>
+<h3 id="runtime-and-active-paths">Runtime and active paths</h3>
+<p>One Next.js App Router application already implements the modular-monolith direction. React server pages plus stateful client managers call same-origin handlers. Domain logic is split across route code, generation-numbered helpers, provider modules and SQL. The source tree defines no standalone worker. Keep Node 24, Next 16.3.8, React 19.3, TypeScript 7.0.2, Tailwind 3, Zod, Luxon, Supabase JS 2.117.2 and SSR 0.12.7, OpenAI SDK 7.28, Sharp, Web Push and map tooling. Versions come from <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/package-lock.json">the lockfile</a>. Many manifest ranges say latest. Stripe is installed, with no verified checkout or webhook. No verified Shippo, QuickBooks, or ClickUp sync follows from the ID fields.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Surface</th>
+<th>Current implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Public Affairs</td>
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/page.tsx">Home</a> → <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/repository.ts">repository</a> filters published events, attaches edition and featured image projections. Map, event cards, links, Donk hero. <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/deployment-archive.ts">Archive</a> and <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/incident-report.ts">report</a> produce future/past and slug pages.</td>
+</tr>
+<tr class="even">
+<td>Mission Control</td>
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/dashboard/layout.tsx">Dashboard layout</a> → navigation, account, settings, notifications, brand/media, Posts, directory and Events. <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/components/alpha92/UnifiedEventsPage.tsx">UnifiedEventsPage</a> consumes Alpha92 events, joins preps, cases and media.</td>
+</tr>
+<tr class="odd">
+<td>Deployment Operations</td>
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/dashboard/con-prep/layout.tsx">Con-prep layout</a> always renders <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/components/alpha8/Alpha8ConventionWorkspace.tsx">Alpha8ConventionWorkspace</a> and ignores children. Summary reads prep, event, planning rows and totals. Alpha8 records handles direct edits, Alpha9 sub-events handles appearances, Alpha7 handles analysis, Alpha91 media and Alpha92 events handle reuse.</td>
+</tr>
+<tr class="even">
+<td>Directory</td>
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/api/admin/convention-directory/route.ts">Admin review</a> requires admin. <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/api/convention-directory/route.ts">Operator search</a> queries the official view. <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/convention-directory/server.ts">Server</a> validates and copies official facts on activation, checks aliases and conflicts. <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/convention-directory/fetch-source.ts">Source transport</a> restricts network destinations.</td>
+</tr>
+<tr class="odd">
+<td>Special Projects</td>
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/donk-toss/page.tsx">Donk Toss</a> and DonkHero are static presentation. Projects table exists with slug, summary, status, content and publication.</td>
+</tr>
+<tr class="even">
+<td>Social and AI</td>
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/components/PostManager.tsx">PostManager</a>, SocialProviderPanel, SocialReviewModal, global Chaos chat and Alpha8 Chaos card. Privileged routes call OpenAI, Postgres and provider adapters.</td>
+</tr>
+<tr class="odd">
+<td>Other public features</td>
+<td>Shop/product reads, sticker factory and <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/app/api/quotes/route.ts">quote POST</a> with Zod and mock response if server unconfigured. Manifest and <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/public/sw.js">service worker</a> support install/push events.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="current-data-flow">Current data flow</h3>
+<figure><svg viewBox="0.00 0.00 431.40 425.40" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(7.2 418.2)">
+<title>audit</title>
+<!-- Legacy catalog -->
+<g id="node1" class="node">
+<title>Legacy catalog</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M100,-340C100,-340 20,-340 20,-340 14,-340 8,-334 8,-328 8,-328 8,-316 8,-316 8,-310 14,-304 20,-304 20,-304 100,-304 100,-304 106,-304 112,-310 112,-316 112,-316 112,-328 112,-328 112,-334 106,-340 100,-340"/>
+<text text-anchor="middle" x="60" y="-319.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Legacy catalog</text>
+</g>
+<!-- Series &amp; editions -->
+<g id="node2" class="node">
+<title>Series &amp; editions</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M114,-259C114,-259 24,-259 24,-259 18,-259 12,-253 12,-247 12,-247 12,-235 12,-235 12,-229 18,-223 24,-223 24,-223 114,-223 114,-223 120,-223 126,-229 126,-235 126,-235 126,-247 126,-247 126,-253 120,-259 114,-259"/>
+<text text-anchor="middle" x="69" y="-238.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Series &amp; editions</text>
+</g>
+<!-- Legacy catalog&#45;&gt;Series &amp; editions -->
+<g id="edge1" class="edge">
+<title>Legacy catalog&#45;&gt;Series &amp; editions</title>
+<path fill="none" stroke="#67828c" d="M59.54,-303.84C59.53,-295.42 59.84,-285.15 61,-276 61.45,-272.45 62.12,-268.74 62.88,-265.12"/>
+<polygon fill="#67828c" stroke="#67828c" points="64.95,-265.48 64.22,-259.17 60.85,-264.56 64.95,-265.48"/>
+<text text-anchor="middle" x="80.5" y="-279" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> backfill</text>
+</g>
+<!-- Event -->
+<g id="node5" class="node">
+<title>Event</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M140,-178C140,-178 110,-178 110,-178 104,-178 98,-172 98,-166 98,-166 98,-154 98,-154 98,-148 104,-142 110,-142 110,-142 140,-142 140,-142 146,-142 152,-148 152,-154 152,-154 152,-166 152,-166 152,-172 146,-178 140,-178"/>
+<text text-anchor="middle" x="125" y="-157.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Event</text>
+</g>
+<!-- Series &amp; editions&#45;&gt;Event -->
+<g id="edge4" class="edge">
+<title>Series &amp; editions&#45;&gt;Event</title>
+<path fill="none" stroke="#67828c" d="M78.36,-222.91C83.29,-214.32 89.62,-203.88 96,-195 98.87,-191.01 102.09,-186.92 105.31,-183.02"/>
+<polygon fill="#67828c" stroke="#67828c" points="107.11,-184.14 109.37,-178.2 103.9,-181.43 107.11,-184.14"/>
+<text text-anchor="middle" x="127" y="-198" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> FK + copies</text>
+</g>
+<!-- Public report -->
+<g id="node6" class="node">
+<title>Public report</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M78,-107C78,-107 12,-107 12,-107 6,-107 0,-101 0,-95 0,-95 0,-83 0,-83 0,-77 6,-71 12,-71 12,-71 78,-71 78,-71 84,-71 90,-77 90,-83 90,-83 90,-95 90,-95 90,-101 84,-107 78,-107"/>
+<text text-anchor="middle" x="45" y="-86.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Public report</text>
+</g>
+<!-- Series &amp; editions&#45;&gt;Public report -->
+<g id="edge5" class="edge">
+<title>Series &amp; editions&#45;&gt;Public report</title>
+<path fill="none" stroke="#67828c" d="M52.8,-222.85C42.95,-211.2 31.28,-194.88 26,-178 19.21,-156.29 26.28,-130.82 33.65,-112.88"/>
+<polygon fill="#67828c" stroke="#67828c" points="35.69,-113.45 36.14,-107.11 31.83,-111.79 35.69,-113.45"/>
+<text text-anchor="middle" x="57.5" y="-157.5" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> official view</text>
+</g>
+<!-- Supabase Cron -->
+<g id="node3" class="node">
+<title>Supabase Cron</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M265.5,-411C265.5,-411 186.5,-411 186.5,-411 180.5,-411 174.5,-405 174.5,-399 174.5,-399 174.5,-387 174.5,-387 174.5,-381 180.5,-375 186.5,-375 186.5,-375 265.5,-375 265.5,-375 271.5,-375 277.5,-381 277.5,-387 277.5,-387 277.5,-399 277.5,-399 277.5,-405 271.5,-411 265.5,-411"/>
+<text text-anchor="middle" x="226" y="-390.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Supabase Cron</text>
+</g>
+<!-- Automation tick -->
+<g id="node4" class="node">
+<title>Automation tick</title>
+<path fill="#142d46" stroke="#82b6aa" d="M268,-340C268,-340 184,-340 184,-340 178,-340 172,-334 172,-328 172,-328 172,-316 172,-316 172,-310 178,-304 184,-304 184,-304 268,-304 268,-304 274,-304 280,-310 280,-316 280,-316 280,-328 280,-328 280,-334 274,-340 268,-340"/>
+<text text-anchor="middle" x="226" y="-319.2" font-family="DejaVu Sans" font-size="11.00" fill="white">Automation tick</text>
+</g>
+<!-- Supabase Cron&#45;&gt;Automation tick -->
+<g id="edge2" class="edge">
+<title>Supabase Cron&#45;&gt;Automation tick</title>
+<path fill="none" stroke="#67828c" d="M226,-374.94C226,-366.38 226,-355.88 226,-346.56"/>
+<polygon fill="#67828c" stroke="#67828c" points="228.1,-346.34 226,-340.34 223.9,-346.34 228.1,-346.34"/>
+</g>
+<!-- Automation tick&#45;&gt;Series &amp; editions -->
+<g id="edge3" class="edge">
+<title>Automation tick&#45;&gt;Series &amp; editions</title>
+<path fill="none" stroke="#67828c" d="M172,-307.37C155.71,-302.16 138.15,-295.41 123,-287 111.55,-280.64 100.21,-271.71 90.91,-263.48"/>
+<polygon fill="#67828c" stroke="#67828c" points="92.09,-261.72 86.23,-259.25 89.27,-264.84 92.09,-261.72"/>
+<text text-anchor="middle" x="144.5" y="-279" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> optional</text>
+</g>
+<!-- Private prep -->
+<g id="node7" class="node">
+<title>Private prep</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M212,-107C212,-107 148,-107 148,-107 142,-107 136,-101 136,-95 136,-95 136,-83 136,-83 136,-77 142,-71 148,-71 148,-71 212,-71 212,-71 218,-71 224,-77 224,-83 224,-83 224,-95 224,-95 224,-101 218,-107 212,-107"/>
+<text text-anchor="middle" x="180" y="-86.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Private prep</text>
+</g>
+<!-- Automation tick&#45;&gt;Private prep -->
+<g id="edge8" class="edge">
+<title>Automation tick&#45;&gt;Private prep</title>
+<path fill="none" stroke="#67828c" d="M220.03,-303.8C215.91,-291.46 210.56,-274.35 207,-259 195.11,-207.71 186.74,-146.46 182.72,-113.61"/>
+<polygon fill="#67828c" stroke="#67828c" points="184.78,-113.13 181.97,-107.43 180.61,-113.64 184.78,-113.13"/>
+<text text-anchor="middle" x="214.5" y="-198" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> sweep</text>
+</g>
+<!-- Tasks, packing, costs &amp; sessions -->
+<g id="node8" class="node">
+<title>Tasks, packing, costs &amp; sessions</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M360,-36C360,-36 184,-36 184,-36 178,-36 172,-30 172,-24 172,-24 172,-12 172,-12 172,-6 178,0 184,0 184,0 360,0 360,0 366,0 372,-6 372,-12 372,-12 372,-24 372,-24 372,-30 366,-36 360,-36"/>
+<text text-anchor="middle" x="272" y="-15.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Tasks, packing, costs &amp; sessions</text>
+</g>
+<!-- Automation tick&#45;&gt;Tasks, packing, costs &amp; sessions -->
+<g id="edge10" class="edge">
+<title>Automation tick&#45;&gt;Tasks, packing, costs &amp; sessions</title>
+<path fill="none" stroke="#67828c" d="M280.15,-312.2C318.81,-302.47 364,-282.44 364,-242 364,-242 364,-242 364,-88 364,-65.73 346.54,-49.77 326.83,-38.85"/>
+<polygon fill="#67828c" stroke="#67828c" points="327.79,-36.98 321.5,-36.04 325.83,-40.69 327.79,-36.98"/>
+<text text-anchor="middle" x="390.5" y="-157.5" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> reminders</text>
+</g>
+<!-- Platform jobs -->
+<g id="node9" class="node">
+<title>Platform jobs</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M296.5,-259C296.5,-259 227.5,-259 227.5,-259 221.5,-259 215.5,-253 215.5,-247 215.5,-247 215.5,-235 215.5,-235 215.5,-229 221.5,-223 227.5,-223 227.5,-223 296.5,-223 296.5,-223 302.5,-223 308.5,-229 308.5,-235 308.5,-235 308.5,-247 308.5,-247 308.5,-253 302.5,-259 296.5,-259"/>
+<text text-anchor="middle" x="262" y="-238.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Platform jobs</text>
+</g>
+<!-- Automation tick&#45;&gt;Platform jobs -->
+<g id="edge11" class="edge">
+<title>Automation tick&#45;&gt;Platform jobs</title>
+<path fill="none" stroke="#67828c" d="M233.81,-303.86C239.05,-292.37 246,-277.11 251.69,-264.63"/>
+<polygon fill="#67828c" stroke="#67828c" points="253.63,-265.44 254.2,-259.11 249.8,-263.7 253.63,-265.44"/>
+</g>
+<!-- Event&#45;&gt;Public report -->
+<g id="edge6" class="edge">
+<title>Event&#45;&gt;Public report</title>
+<path fill="none" stroke="#67828c" d="M105.22,-141.94C94.46,-132.66 81.03,-121.08 69.59,-111.21"/>
+<polygon fill="#67828c" stroke="#67828c" points="70.74,-109.43 64.83,-107.1 68,-112.61 70.74,-109.43"/>
+</g>
+<!-- Event&#45;&gt;Private prep -->
+<g id="edge7" class="edge">
+<title>Event&#45;&gt;Private prep</title>
+<path fill="none" stroke="#67828c" d="M138.6,-141.94C145.75,-132.97 154.6,-121.86 162.28,-112.23"/>
+<polygon fill="#67828c" stroke="#67828c" points="164.08,-113.34 166.18,-107.34 160.8,-110.72 164.08,-113.34"/>
+</g>
+<!-- Private prep&#45;&gt;Tasks, packing, costs &amp; sessions -->
+<g id="edge9" class="edge">
+<title>Private prep&#45;&gt;Tasks, packing, costs &amp; sessions</title>
+<path fill="none" stroke="#67828c" d="M202.74,-70.94C215.24,-61.57 230.84,-49.87 244.07,-39.95"/>
+<polygon fill="#67828c" stroke="#67828c" points="245.66,-41.38 249.2,-36.1 243.14,-38.02 245.66,-41.38"/>
+</g>
+<!-- Provider adapters -->
+<g id="node10" class="node">
+<title>Provider adapters</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M315.5,-178C315.5,-178 220.5,-178 220.5,-178 214.5,-178 208.5,-172 208.5,-166 208.5,-166 208.5,-154 208.5,-154 208.5,-148 214.5,-142 220.5,-142 220.5,-142 315.5,-142 315.5,-142 321.5,-142 327.5,-148 327.5,-154 327.5,-154 327.5,-166 327.5,-166 327.5,-172 321.5,-178 315.5,-178"/>
+<text text-anchor="middle" x="268" y="-157.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Provider adapters</text>
+</g>
+<!-- Platform jobs&#45;&gt;Provider adapters -->
+<g id="edge12" class="edge">
+<title>Platform jobs&#45;&gt;Provider adapters</title>
+<path fill="none" stroke="#67828c" d="M263.3,-222.86C264.16,-211.57 265.29,-196.66 266.23,-184.3"/>
+<polygon fill="#67828c" stroke="#67828c" points="268.34,-184.25 266.7,-178.11 264.15,-183.93 268.34,-184.25"/>
+</g>
+</g>
+</svg>
+</figure>
+<h3 id="automation-responsibilities">Automation responsibilities</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Workflow</th>
+<th>Source and trigger</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Consolidated scheduling</td>
+<td>Supabase Cron invokes the application's automation tick.</td>
+<td>Keep a single scheduler. Monitor child outcomes and avoid paid polling.</td>
+</tr>
+<tr class="even">
+<td>Lifecycle and readiness</td>
+<td>Database functions respond to planning changes and elapsed time.</td>
+<td>Compute shared indicators once and require authorized closeout.</td>
+</tr>
+<tr class="odd">
+<td>Directory</td>
+<td>Review, official-source refresh and discovery use the same catalog.</td>
+<td>Keep source validation, leases and backoff. Quarantine conflicts.</td>
+</tr>
+<tr class="even">
+<td>Reminders</td>
+<td>Session times, user preferences and per-channel deliveries.</td>
+<td>Deduplicate by occurrence and expire obsolete reminders.</td>
+</tr>
+<tr class="odd">
+<td>Social publishing</td>
+<td>Platform jobs become due independently.</td>
+<td>Preserve receipts, controlled retries and provider-specific reconciliation.</td>
+</tr>
+<tr class="even">
+<td>Calendar and external tools</td>
+<td>Application contracts exchange provider identifiers and receipts.</td>
+<td>Verify consumers before retiring any integration.</td>
+</tr>
+<tr class="odd">
+<td>Copilot and image generation</td>
+<td>Operator requests generate suggested changes or media.</td>
+<td>Require human review and limit context to the task.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="social-dispatch-and-chaos-preservation-baseline">Social Dispatch and Chaos preservation baseline</h3>
+<p>The composer manages master text, ordered media and per-platform schedules. Social Review proposes copy, media order and timing. Global chat and deployment analysis use typed proposals. Unify the review experience while keeping explicit approvals for consequential actions. See <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/docs/features/chaos-copilot.md">Chaos Copilot</a> and <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/docs/features/social-automation.md">social publishing</a>.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Provider</th>
+<th>Support in audited code</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/social/telegram.ts">Telegram</a></td>
+<td>Direct bot text, images, video and albums.</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/social/x.ts">X / twitter</a></td>
+<td>OAuth, text and media.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/social/instagram.ts">Instagram</a></td>
+<td>OAuth and media containers, feed, Reels and carousel paths.</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/social/bluesky.ts">Bluesky</a></td>
+<td>Credential-based text and image publishing.</td>
+</tr>
+<tr class="odd">
+<td>Snapchat</td>
+<td>Staged selection, no live adapter or automated review enum.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="b--ownership-duplication-and-conflict-register">B · Ownership, duplication and conflict register</h2>
+<p>Official facts, operational decisions and historical evidence have different owners. Where the same information appears in multiple records, resolve the difference by provenance and preserve the original until the migration is verified.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Current sources</th>
+<th>Canonical owner and migration rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>convention_catalog, bundled snapshot, convention_series, official_sources</td>
+<td>Series owns slug, durable name, website, branding. Catalog stays read-only provenance after cutover. Map by existing IDs and reviewed aliases. Never merge by year.</td>
+</tr>
+<tr class="even">
+<td>convention_editions, aliases, sources, hotels, runs, candidates, legacy_links</td>
+<td>Edition owns dates/precision, timezone, location, venue, theme, registration, schedule and verified sources. Retain opaque occurrence key. Review changes against protected manual values before apply.</td>
+</tr>
+<tr class="odd">
+<td>events, con_preps</td>
+<td>Event remains universal deployment identity and URL. Prep owns private logistics, readiness and lifecycle. Explicitly assign shared records. New convention activation creates or restores one pair transactionally.</td>
+</tr>
+<tr class="even">
+<td>Copied event facts</td>
+<td>Verify local dates, titles and participation windows. Treat intentional copy as editorial headline or attendance window only after review. Verify the effect on completion before changing end dates.</td>
+</tr>
+<tr class="odd">
+<td>projects, static Donk, deployment_sub_events</td>
+<td>Project owns rules and branding. New project_deployments owns edition context. Reuse session ID for reviewed history in its original context. Create two new ANE sessions only with approved times or permit unscheduled drafts.</td>
+</tr>
+<tr class="even">
+<td>prep_tasks, packing_items and both template families</td>
+<td>One task row per operation. Preserve source, order, parents, flags, calendar IDs and quantity. Translate templates on instantiation first.</td>
+</tr>
+<tr class="odd">
+<td>travel_segments, hotel_stays, con_registrations, cost_entries</td>
+<td>Private bookings own confirmations and estimates. Ledger alone drives totals by currency and budget readiness. Link via unique external key after review, never sum both representations.</td>
+</tr>
+<tr class="even">
+<td>Work blocks, overrides, preferences, tasks, sessions</td>
+<td>Tasks own preparation time. Sessions own appearances and tournament slots. Combine read models and preserve external IDs.</td>
+</tr>
+<tr class="odd">
+<td>events, find_me_notes, generated assets, user branding</td>
+<td>Keep one appearance projection, separate consent for public and poster. Event owns approved editorial content. Generated outputs remain versioned artifacts. Derive next eligible stop, include session/brand inputs in stale detection.</td>
+</tr>
+<tr class="even">
+<td>media.event_id, event_media, post_media, edition branding</td>
+<td>Media owns files and alt text. Each link owns order, featured or caption override. Backfill only missing verified links and retain brand assets privately.</td>
+</tr>
+<tr class="odd">
+<td>case_studies, event description, archive</td>
+<td>Preserve independent history. Review explicit matches before linking. Case owns narrative and publication. Derive facts from deployment.</td>
+</tr>
+<tr class="even">
+<td>posts, post_platforms, metrics, provider connections</td>
+<td>Parent owns intent, child owns approval version, payload, schedule, receipt and state. Use only published child snapshots in public modules. Metrics remain time-series per provider.</td>
+</tr>
+<tr class="odd">
+<td>Copilot tables, profiles, preferences, grants, notifications</td>
+<td>Profile plus explicit scoped assignment owns access. Action owns decision and outcome. Delivery owns channel receipt. Preserve all identifiers and separate AI context from raw records.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="c--target-architecture">C · Target architecture</h2>
+<p><strong>PLANNED • minimal extension of the current stack.</strong> Retain one Next application, one Supabase database, Auth and Storage, one scheduler and one provider dispatcher. Domain boundaries are typed server functions beside the existing helpers. Move one caller at a time. A workspace is an authorized query and a layout. No workspace table, separate identity service, general workflow engine, page builder or second queue.</p>
+<h3 id="relationships">Relationships</h3>
+<figure><svg viewBox="0.00 0.00 241.40 607.40" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(7.2 600.2)">
+<title>audit</title>
+<!-- Series -->
+<g id="node1" class="node">
+<title>Series</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M70,-593C70,-593 40,-593 40,-593 34,-593 28,-587 28,-581 28,-581 28,-569 28,-569 28,-563 34,-557 40,-557 40,-557 70,-557 70,-557 76,-557 82,-563 82,-569 82,-569 82,-581 82,-581 82,-587 76,-593 70,-593"/>
+<text text-anchor="middle" x="55" y="-572.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Series</text>
+</g>
+<!-- Edition -->
+<g id="node2" class="node">
+<title>Edition</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M72,-512C72,-512 38,-512 38,-512 32,-512 26,-506 26,-500 26,-500 26,-488 26,-488 26,-482 32,-476 38,-476 38,-476 72,-476 72,-476 78,-476 84,-482 84,-488 84,-488 84,-500 84,-500 84,-506 78,-512 72,-512"/>
+<text text-anchor="middle" x="55" y="-491.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Edition</text>
+</g>
+<!-- Series&#45;&gt;Edition -->
+<g id="edge1" class="edge">
+<title>Series&#45;&gt;Edition</title>
+<path fill="none" stroke="#67828c" d="M55,-556.86C55,-545.57 55,-530.66 55,-518.3"/>
+<polygon fill="#67828c" stroke="#67828c" points="57.1,-518.11 55,-512.11 52.9,-518.11 57.1,-518.11"/>
+<text text-anchor="middle" x="70.5" y="-532" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> many</text>
+</g>
+<!-- Event -->
+<g id="node3" class="node">
+<title>Event</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M49,-431C49,-431 19,-431 19,-431 13,-431 7,-425 7,-419 7,-419 7,-407 7,-407 7,-401 13,-395 19,-395 19,-395 49,-395 49,-395 55,-395 61,-401 61,-407 61,-407 61,-419 61,-419 61,-425 55,-431 49,-431"/>
+<text text-anchor="middle" x="34" y="-410.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Event</text>
+</g>
+<!-- Edition&#45;&gt;Event -->
+<g id="edge2" class="edge">
+<title>Edition&#45;&gt;Event</title>
+<path fill="none" stroke="#67828c" d="M48.42,-475.85C46.51,-470.51 44.53,-464.55 43,-459 41.09,-452.06 39.41,-444.41 38.03,-437.42"/>
+<polygon fill="#67828c" stroke="#67828c" points="40.04,-436.73 36.85,-431.23 35.91,-437.52 40.04,-436.73"/>
+<text text-anchor="middle" x="54" y="-451" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> 0..1</text>
+</g>
+<!-- Project deployment -->
+<g id="node6" class="node">
+<title>Project deployment</title>
+<path fill="#142d46" stroke="#82b6aa" d="M195,-431C195,-431 91,-431 91,-431 85,-431 79,-425 79,-419 79,-419 79,-407 79,-407 79,-401 85,-395 91,-395 91,-395 195,-395 195,-395 201,-395 207,-401 207,-407 207,-407 207,-419 207,-419 207,-425 201,-431 195,-431"/>
+<text text-anchor="middle" x="143" y="-410.2" font-family="DejaVu Sans" font-size="11.00" fill="white">Project deployment</text>
+</g>
+<!-- Edition&#45;&gt;Project deployment -->
+<g id="edge5" class="edge">
+<title>Edition&#45;&gt;Project deployment</title>
+<path fill="none" stroke="#67828c" d="M74.09,-475.86C87.36,-463.95 105.12,-448.01 119.29,-435.29"/>
+<polygon fill="#67828c" stroke="#67828c" points="120.88,-436.68 123.94,-431.11 118.07,-433.55 120.88,-436.68"/>
+<text text-anchor="middle" x="120.5" y="-451" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> many</text>
+</g>
+<!-- Prep -->
+<g id="node4" class="node">
+<title>Prep</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M83,-350C83,-350 53,-350 53,-350 47,-350 41,-344 41,-338 41,-338 41,-326 41,-326 41,-320 47,-314 53,-314 53,-314 83,-314 83,-314 89,-314 95,-320 95,-326 95,-326 95,-338 95,-338 95,-344 89,-350 83,-350"/>
+<text text-anchor="middle" x="68" y="-329.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Prep</text>
+</g>
+<!-- Event&#45;&gt;Prep -->
+<g id="edge3" class="edge">
+<title>Event&#45;&gt;Prep</title>
+<path fill="none" stroke="#67828c" d="M41.38,-394.86C46.32,-383.37 52.89,-368.11 58.26,-355.63"/>
+<polygon fill="#67828c" stroke="#67828c" points="60.19,-356.45 60.64,-350.11 56.34,-354.79 60.19,-356.45"/>
+<text text-anchor="middle" x="65" y="-370" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> 0..1</text>
+</g>
+<!-- Session -->
+<g id="node7" class="node">
+<title>Session</title>
+<path fill="#142d46" stroke="#82b6aa" d="M122.5,-269C122.5,-269 83.5,-269 83.5,-269 77.5,-269 71.5,-263 71.5,-257 71.5,-257 71.5,-245 71.5,-245 71.5,-239 77.5,-233 83.5,-233 83.5,-233 122.5,-233 122.5,-233 128.5,-233 134.5,-239 134.5,-245 134.5,-245 134.5,-257 134.5,-257 134.5,-263 128.5,-269 122.5,-269"/>
+<text text-anchor="middle" x="103" y="-248.2" font-family="DejaVu Sans" font-size="11.00" fill="white">Session</text>
+</g>
+<!-- Prep&#45;&gt;Session -->
+<g id="edge7" class="edge">
+<title>Prep&#45;&gt;Session</title>
+<path fill="none" stroke="#67828c" d="M75.59,-313.86C80.69,-302.37 87.44,-287.11 92.98,-274.63"/>
+<polygon fill="#67828c" stroke="#67828c" points="94.91,-275.44 95.42,-269.11 91.07,-273.74 94.91,-275.44"/>
+<text text-anchor="middle" x="103.5" y="-289" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> many</text>
+</g>
+<!-- Project -->
+<g id="node5" class="node">
+<title>Project</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M160.5,-512C160.5,-512 125.5,-512 125.5,-512 119.5,-512 113.5,-506 113.5,-500 113.5,-500 113.5,-488 113.5,-488 113.5,-482 119.5,-476 125.5,-476 125.5,-476 160.5,-476 160.5,-476 166.5,-476 172.5,-482 172.5,-488 172.5,-488 172.5,-500 172.5,-500 172.5,-506 166.5,-512 160.5,-512"/>
+<text text-anchor="middle" x="143" y="-491.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Project</text>
+</g>
+<!-- Project&#45;&gt;Project deployment -->
+<g id="edge4" class="edge">
+<title>Project&#45;&gt;Project deployment</title>
+<path fill="none" stroke="#67828c" d="M143,-475.86C143,-464.57 143,-449.66 143,-437.3"/>
+<polygon fill="#67828c" stroke="#67828c" points="145.1,-437.11 143,-431.11 140.9,-437.11 145.1,-437.11"/>
+<text text-anchor="middle" x="158.5" y="-451" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> many</text>
+</g>
+<!-- Project deployment&#45;&gt;Session -->
+<g id="edge6" class="edge">
+<title>Project deployment&#45;&gt;Session</title>
+<path fill="none" stroke="#67828c" d="M142.3,-394.79C140.83,-370.05 136.39,-323.32 123,-286 121.6,-282.1 119.75,-278.15 117.73,-274.38"/>
+<polygon fill="#67828c" stroke="#67828c" points="119.48,-273.21 114.7,-269.03 115.83,-275.29 119.48,-273.21"/>
+<text text-anchor="middle" x="182.5" y="-329.5" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> optional grouping</text>
+</g>
+<!-- Court -->
+<g id="node8" class="node">
+<title>Court</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M42,-198C42,-198 12,-198 12,-198 6,-198 0,-192 0,-186 0,-186 0,-174 0,-174 0,-168 6,-162 12,-162 12,-162 42,-162 42,-162 48,-162 54,-168 54,-174 54,-174 54,-186 54,-186 54,-192 48,-198 42,-198"/>
+<text text-anchor="middle" x="27" y="-177.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Court</text>
+</g>
+<!-- Session&#45;&gt;Court -->
+<g id="edge8" class="edge">
+<title>Session&#45;&gt;Court</title>
+<path fill="none" stroke="#67828c" d="M84.21,-232.94C73.98,-223.66 61.23,-212.08 50.36,-202.21"/>
+<polygon fill="#67828c" stroke="#67828c" points="51.69,-200.58 45.83,-198.1 48.86,-203.69 51.69,-200.58"/>
+</g>
+<!-- Entrant -->
+<g id="node9" class="node">
+<title>Entrant</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M121.5,-198C121.5,-198 84.5,-198 84.5,-198 78.5,-198 72.5,-192 72.5,-186 72.5,-186 72.5,-174 72.5,-174 72.5,-168 78.5,-162 84.5,-162 84.5,-162 121.5,-162 121.5,-162 127.5,-162 133.5,-168 133.5,-174 133.5,-174 133.5,-186 133.5,-186 133.5,-192 127.5,-198 121.5,-198"/>
+<text text-anchor="middle" x="103" y="-177.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Entrant</text>
+</g>
+<!-- Session&#45;&gt;Entrant -->
+<g id="edge9" class="edge">
+<title>Session&#45;&gt;Entrant</title>
+<path fill="none" stroke="#67828c" d="M103,-232.94C103,-224.38 103,-213.88 103,-204.56"/>
+<polygon fill="#67828c" stroke="#67828c" points="105.1,-204.34 103,-198.34 100.9,-204.34 105.1,-204.34"/>
+</g>
+<!-- Match -->
+<g id="node10" class="node">
+<title>Match</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M110,-117C110,-117 80,-117 80,-117 74,-117 68,-111 68,-105 68,-105 68,-93 68,-93 68,-87 74,-81 80,-81 80,-81 110,-81 110,-81 116,-81 122,-87 122,-93 122,-93 122,-105 122,-105 122,-111 116,-117 110,-117"/>
+<text text-anchor="middle" x="95" y="-96.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Match</text>
+</g>
+<!-- Session&#45;&gt;Match -->
+<g id="edge10" class="edge">
+<title>Session&#45;&gt;Match</title>
+<path fill="none" stroke="#67828c" d="M120.29,-232.91C128.58,-223.48 137.65,-211.06 142,-198 147.06,-182.82 144.98,-177.72 142,-162 139.51,-148.86 138.48,-145.08 131,-134 128.09,-129.7 124.56,-125.54 120.85,-121.68"/>
+<polygon fill="#67828c" stroke="#67828c" points="122.18,-120.05 116.44,-117.32 119.22,-123.03 122.18,-120.05"/>
+</g>
+<!-- Court&#45;&gt;Match -->
+<g id="edge11" class="edge">
+<title>Court&#45;&gt;Match</title>
+<path fill="none" stroke="#67828c" d="M41.75,-161.86C51.82,-150.16 65.25,-134.56 76.1,-121.95"/>
+<polygon fill="#67828c" stroke="#67828c" points="77.95,-123.03 80.27,-117.11 74.77,-120.29 77.95,-123.03"/>
+<text text-anchor="middle" x="96.5" y="-137" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> assignment</text>
+</g>
+<!-- Match action -->
+<g id="node11" class="node">
+<title>Match action</title>
+<path fill="#e7f5ef" stroke="#82b6aa" d="M129,-36C129,-36 61,-36 61,-36 55,-36 49,-30 49,-24 49,-24 49,-12 49,-12 49,-6 55,0 61,0 61,0 129,0 129,0 135,0 141,-6 141,-12 141,-12 141,-24 141,-24 141,-30 135,-36 129,-36"/>
+<text text-anchor="middle" x="95" y="-15.2" font-family="DejaVu Sans" font-size="11.00" fill="#13463e">Match action</text>
+</g>
+<!-- Match&#45;&gt;Match action -->
+<g id="edge12" class="edge">
+<title>Match&#45;&gt;Match action</title>
+<path fill="none" stroke="#67828c" d="M95,-80.86C95,-69.57 95,-54.66 95,-42.3"/>
+<polygon fill="#67828c" stroke="#67828c" points="97.1,-42.11 95,-36.11 92.9,-42.11 97.1,-42.11"/>
+<text text-anchor="middle" x="115.5" y="-56" font-family="DejaVu Sans" font-size="10.00" fill="#4b606e"> ordered</text>
+</g>
+</g>
+</svg>
+</figure>
+<pre class="text"><code>Convention series 1 ── * Edition 1 ── 0..1 Event 1 ── 0..1 Prep
+                          │                  │                │
+                          │                  ├─ Media links   ├─ Private bookings
+                          │                  ├─ Case (0..1)   ├─ Ledger / tasks
+                          │                  └─ Posts         └─ Sessions
+                          │                                        │
+Project 1 ── * Project deployment * ── 1 Edition                    │
+                      └────────────── 0..* linked sessions ────────┘
+
+One session → zero or one tournament configuration
+           → entrants, courts and matches scoped by session
+Match → ordered scoring actions including reversals
+Court → assigned referee via a scoped staff grant
+
+Post 1 ── * Ordered media links * ── 1 Media
+Post 1 ── * Platform job 1 ── * Metric samples
+Action → authorized target → human decision → typed operation → audit</code></pre>
+<p>Edition references above denote the same row. Non-convention events remain valid without an edition. Session links are optional for ordinary appearances. A permanent project is valid with zero links.</p>
+<h3 id="smallest-viable-schema-in-order">Smallest viable schema, in order</h3>
+<ol type="1">
+<li><strong>Repair before adding.</strong> Keep existing series slug and unique (series_id, edition_key). Keep the directory verification guard and legacy exemptions. Add uniqueness on non-null events.convention_edition_id after checking duplicates under a write fence. Preserve con_preps.event_id uniqueness. Add nullable archived_at to events for reversible deactivation, with explicit closeout on prep. Keep publication independent. Exclude archived deployments from upcoming and automated transitions, retain intentionally published history. No enabled mirror. Past event-only records may acquire a prep on activation. Validate concurrent creation of draft retrospectives. Preserve existing standalone null links.</li>
+<li><strong>One new relationship for projects.</strong> Reuse projects.id and its unique slug. Add project_deployments(id, project_id FK, edition_id FK, state, visibility, objectives, config) with non-null parents, unique pair and restricted parent deletion. Validate state and versioned configuration. Keep reusable rules in project content or code with a versioned approved snapshot pinned to each tournament. No generic configuration language. Require a matching active deployment before an edition project can go live. Keep project publication independent for standalone use. Existing published booleans suffice for the private/public MVP. Add constrained visibility for unlisted when needed, with a single effective source per row during transition.</li>
+<li><strong>Reuse deployment_sub_events.</strong> Add nullable project_deployment_id FK, submission state, audience restriction and publication, default private. Use the existing title, starts_at, ends_at, room, attendance, suiting and reminders. Current starts_at is mandatory. Until exact times are approved, keep plans on the project deployment or relax only for explicitly unscheduled private drafts with null-safe readers. No invented times. Validate end after start. Require session → prep → event → edition to equal project deployment edition. Enforce by DB constraint trigger on links and parent reassignments, lock related rows and prevent relinking active history. First verify redundant session.event_id, retain under consistency protection for old clients and eventually derive it. Two sessions share one project deployment, never a match stream.</li>
+<li><strong>Permissions and audit only where needed.</strong> Add one scoped assignment relation with profile FK, role, validity/revocation, typed FK to exactly one supported parent (initially project deployment or court), and unique active grants. Referee grant binds a court and its current match. No global role elevation. Extend to event/project staff when operationally needed. Add append-only administrative audit records for sensitive permission, override, publication and lifecycle operations because Copilot and scoring logs do not cover them. Restrict deletion of referenced history. Use existing logs for their own domains.</li>
+<li><strong>Tournament minimum.</strong> Put typed tournament format, state and immutable rules version/hash on the session for one tournament per session. Add entrants for registration/seed/display consent, courts for station assignment, matches for bracket slots, source winners, round, court, version and current state, and match_actions for ordered inputs and corrections. Each is relational because many records exist per parent. Composite keys enforce same-session competitors, bracket predecessors and courts. Enforce distinct participants, one active match per court, no concurrent assignment of a competitor, unique match/sequence and match/request ID. Validate bracket acyclicity and format. Derive bracket and winners from matches. No separate score, result, remote, lifetime-stats or bracket-copy tables.</li>
+<li><strong>Later, widen existing tasks.</strong> Make prep FK nullable only with a checked context rule. Exactly one of prep, project or project deployment, or an explicitly authorized general context with no such FK. Add a session FK only when needed. Require same-context parent, reject self/cycles transactionally including concurrent moves. Use existing task_type, status, required, counts_toward_readiness, sort, due, parent, notes and source. Add optional packing quantity/category and constrained type-specific validation. Preserve unknown legacy types. Reuse status for packed, derive packed from done. Add completion timestamp, priority or assignee only as used. No separate packing state. Extend cost_entries similarly for project-only spend and derive deployment totals from one ledger.</li>
+<li><strong>Later, contextual links.</strong> Keep posts.event_id for event-only context. Add explicit project or project-deployment FKs for single scope, derive parent contexts. If a real campaign spans multiple independent entities, use typed junctions with unique pairs. Apply the same approach to media, case studies and Copilot context only when needed. Preserve provider job IDs. Add approved snapshot/hash, approved actor/time, original schedule, lease, retry due time and reconciliation state on existing jobs. Use an attempt ledger only if receipt history cannot be retained otherwise.</li>
+</ol>
+<p><strong>Field ownership cutover.</strong> Event slug, Dusk headline, description, participation settings, public copy and poster pointers stay on events. Permit custom titles independently of official names. <a href="https://github.com/duskdawolf/Dusk-Dashboard/blob/438e7b6ec4d1476d1002e6bdf8ba97caed0af175/src/lib/convention-directory/server.ts">Current activation</a> copies facts, while existing required title, start_at and quarter constrain an immediate switch. Start with a shared resolver for all consumers, official edition first and marked legacy fallback pending review. Do not overwrite legacy timestamps. Move calendar, archive, readiness inputs, social links, map and poster reads together by verified edition. Once consumers are migrated allow copied columns to be absent for linked conventions, retain required native event fields for other types and derive quarter locally. Enforce through checked DB writes after cutover. Store an intentional participation window only for genuine differences. Use local dates and IANA zones for date-only values, with end exclusive at next local midnight. UTC instants for timed sessions. Keep legacy aliases for imported opaque keys. Use a stable public occurrence slug unique per series only if existing keys are unsuitable for URLs. A year can be a reviewed alias, never the identity.</p>
+<h3 id="workspaces-and-public-composition">Workspaces and public composition</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Entry</th>
+<th>Shared server result</th>
+<th>Contextual tools</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>/conventions/{series}/{occurrence}</code></td>
+<td>Resolve edition and its one deployment. Join activated projects and ordered sessions.</td>
+<td>Operations tab shows prep, readiness, owned and linked tasks, bookings, ledger, schedule, media, posts and recap for permitted staff.</td>
+</tr>
+<tr class="even">
+<td><code>/projects/{slug}</code></td>
+<td>Permanent project, all permitted deployment links, standalone content.</td>
+<td>Rules, SOPs, equipment, project tasks, budget, branding, history and approved extensions.</td>
+</tr>
+<tr class="odd">
+<td><code>/conventions/{series}/{occurrence}/projects/{slug}</code></td>
+<td>Unique project-deployment lookup from either parent.</td>
+<td>Submissions, age policy, staffing, packing, sessions, event tools, results and retrospective.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Keep /dashboard as Mission Control with global entry lists and existing deep links. Start by linking to Alpha8, Posts and media with validated context parameters. Existing /deployments/{slug}, /chaos/{slug}, /donk-toss and standalone case URLs must continue to resolve. Use one canonical link and tested redirects after parity. Do not silently rename anthro-new-england to ane.</p>
+<p><strong>Public read boundary.</strong> Return only approved fields from server projections with database-level grants/views, verify all ancestors, filter child publication again, keep private responses uncached and separate from shared public cache keys. Unlisted allows direct access, excludes search, feeds, sitemap and parent lists, and offers no confidentiality. For restricted content check audience authorization on page, APIs, files, previews and realtime subscriptions. Age acknowledgement alone cannot protect confidential material. No unpublished staff, bookings, confirmations, tasks, financial data or provider state in props, metadata or AI copy inputs.</p>
+<p><strong>Code registry.</strong> Each module declares supported context, capability, lifecycle, required safe fields and renderer. It receives prefiltered data. The page orders an edition-specific hero, limited approved design tokens, appearances, project features, live results, dispatches, gallery and narrative. Prefer featured deployment image → edition banner → edition logo → series logo → placeholder. Before the event use countdown and planned appearances. During it show the next session, current scoreboard and dispatches. After it show frozen results, gallery and recap even while internal closeout is pending. For a private Donk deployment render nothing public. For an eligible one show rules and only published sessions, then live court modules only during an authorized broadcast. Permanent project modules aggregate permitted appearances and decided results across editions. Other conventions get none. No stored executable markup.</p>
+<p><strong>Next Stop</strong> is currently an operator-selected poster flow, not just a next-date query. Preserve reusable backgrounds, selected brand references, copy, validation, corrective render, downloads and history. Derive a public next stop from active, published, non-cancelled upcoming participation ordered by effective start and stable tie-break. Show a current event separately. Preserve manual poster route order privately. Hash exactly the approved route, appearance text, assets and generator version. Never regenerate as a side effect of a read.</p>
+<h3 id="task-scoring-proposal-for-review">Task scoring proposal for review</h3>
+<p>One master list with owner labels, hierarchy, fast mobile entry, and filters for packing, upcoming, overdue, high priority, incomplete and complete. Both views mutate the same versioned row and invalidate all related summaries. Aggregate direct deployment tasks plus linked active project-deployment tasks by unique task ID. Permanent project work stays separate unless explicitly allocated. Show project readiness as a filtered calculation, never as an additional parent score.</p>
+<p><strong>Why a flat 65/35 split is risky.</strong> With 100 packed leaves, one undone registration and fully budgeted costs, a flat formula would display 99% despite missing registration. This hypothetical illustrates why critical gates should stay visible.</p>
+<p><strong>Recommended initial rule</strong> — one task system, 65 operational points and 35 ledger points. Inside the operational term retain the observed 55:10 non-packing to packing balance until calibrated. Do not add a second packing bonus. Score eligible leaves only. Group eligible leaves by top-level objective within each type, average leaf completion inside each group then mean the groups. Splitting one kit into 30 items cannot outweigh another complete kit just by row count. Top-level standalone leaves each form a group. Show unresolved critical gates such as registration separately and block a “ready” label regardless of percent. No discretionary priority multipliers initially.</p>
+<ul>
+<li>Include required, eligible leaves. Exclude optional or waived leaves. Count done only, record a waiver reason for skipped required work. Preserve historical skipped treatment in the old comparison until reviewed. Evaluate structural leaf status before eligibility, so excluded children do not resurrect parents. Containers show progress but never score. Quantity tracks the requirement, and only a completed packing leaf earns its point.</li>
+<li>Let T, P and B be proportions. B stays budgeted-or-paid ledger row share, not cash coverage. Display currency totals, unbudgeted costs and payment gaps alongside. For applicable T and P, O = (55T + 10P) / 65. If one type is explicitly inapplicable, the other supplies O. Overall = round(100 × (65O + 35B) / 100). Drop explicitly inapplicable top-level components and renormalize remaining weights. Round once.</li>
+<li>Empty expected work is “unassessed” with denominator retained and zero contribution, never a green completion. If nothing can be assessed, show N/A. Explicit exemption requires an authorized decision. Examples with all applicable: T=0, P=1, B=1 gives 45%. T=0.5, P=1, B=1 gives 73%. With packing explicitly exempt and the same T and B, 68%. No budget rows without exemption cap the displayed provisional score at 65%.</li>
+<li>Run shadow comparisons on synthetic and staging data, including unusually deep trees, optional-only parents, cross-context moves, project deactivation, zero-cost cases and reversals. Review deltas by owner before switching. Derive a single summary or recompute it via one database function. Distinguish planning, packing and traveling cues from explicit closeout. At end date prompt for outstanding equipment, spend, reconciliations and recap. Store closure actor/time, allow audited reopen, never auto-close merely on event end.</li>
+</ul>
+<h3 id="social-ai-and-scheduler-design">Social, AI and scheduler design</h3>
+<ol type="1">
+<li>One global composer, calendar, approval queue, history, previews, failures and metrics under Posts, with workspace filters. Keep provider adapters and the existing Cron URL. Preserve approved captions, ordered media IDs and versions, alt text, link expansion, destination account, schedule and content hash on the job. Use scheduled_at for approved intent, retry time separately. Parent status and earliest time are summaries.</li>
+<li>One versioned registry over copilot_actions for both existing dialects. Map add_tasks, add_packing_items and the two upsert actions to typed task commands. Use stable local parent handles for proposals, not labels. Map existing social actions and composer patches to individually editable, rejectable recommendations. Validate strict schemas again server-side, then authorize targets and current versions. Minimize context by field and user intent. Never send provider secrets, reservation codes or full unrelated records. Treat web and image content as untrusted. No generated SQL, provider access or unconstrained operations.</li>
+<li>Preserve voice with approved Dusk examples. Suggest per-platform copy, tags, mentions, CTA, ordered media, alt text and schedule separately. Use same-account, same-platform comparable metrics before generic evidence. Record sample count, metric definition, recency, format, local weekday/time, event relevance, competing queue items, recent cadence, audience data if authorized, alternatives, reasoning, uncertainty and conflicts. Separate impressions from reach. Do not compare heterogeneous platform totals as unique people. When measured history is insufficient, require low confidence. Use UTC storage and IANA display, normally America/New_York. Reject nonexistent DST times and disambiguate repeated ones. Never defer time-sensitive news beyond its window or expand frequency automatically.</li>
+<li>Applying text never authorizes sending. Validate a separate explicit schedule decision against a working authorized connection and each rendered variant. Require fresh approval for materially edited caption, media, link, destination or time. Immediate or already-due schedules require the sensitive confirmation and fresh action-bound reauth. Claim proposal, consume grant, write and log within one transaction. Record failed outcomes without changing another user's audit history.</li>
+<li>Atomically claim only a still-due approved version with a lease and stable job ID. Bind provider idempotency key where supported. Lock editing while in flight. Persist receipt before reconciling parent or notifying. Retry only definite non-acceptance with bounded backoff. If acceptance is uncertain, preserve provider/container IDs, suspend retries, reconcile via authorized provider lookup or human inspection, record the decision and resume only once. A lease timeout does not prove a failed send. No exactly-once guarantee for providers lacking idempotency. Import permitted metrics with a unique provider/sample key. No new polling by default.</li>
+</ol>
+<h3 id="donk-toss-live-release-design">Donk Toss Live release design</h3>
+<p><strong>Rule authority.</strong> Obtain the organizer-approved version and signed examples for each tournament format. Verify ordinary scoring, cancellation order, multipliers, bonuses, special outcomes, response opportunities, skunks, instant wins, ties and dispute handling. Do not infer a threshold or award from promotional copy.</p>
+<p><strong>Single authoritative write.</strong> In a typed server handler authorize the active referee assignment and load match version and pinned rules. A pure TypeScript reducer computes a proposed next state from the validated input and previous state. A service-only transaction locks assignment and match, rechecks permission, expected version and rules hash, deduplicates request ID with payload hash, appends actor/time/input/outcome and commits the new version, score, winner and bracket advancement together. Same request returns its prior result, altered reuse fails. Stale new requests reload and require review. Corrections append compensating actions with reason. Supervisor review is required when downstream matches have started. Never silently rewrite played rounds.</p>
+<p><strong>Interfaces.</strong> Mission Control uses the project deployment for configuration, seeding, registration with public display aliases, court assignment, referee rotation, disputes and result lock. Referee PWA shows court, match, current state, connection status, large throw controls, special actions, round confirmation, pending acknowledgement and undo. Fullscreen and embeddable display consume the same safe versioned snapshot with round, names, throw order, score, special announcement and winner. No private roster in public data. Explicit session scope prevents cross-talk between independent tournament sessions. Do not assume age policy from the title.</p>
+<p><strong>Resilience.</strong> Start with authoritative snapshot reload, bounded polling during live matches only and connection-age indicator. Add Supabase Realtime as an invalidation hint on a safe session-scoped channel after subscription isolation tests. Refetch on reconnect and sequence gaps. Never stream raw match actions publicly. Retain unsubmitted action ID and base version locally, mark pending or offline prominently and clear local sensitive data on logout. Resume only after matching server state or explicit conflict resolution. No device reports remote confirmation without an acknowledgement.</p>
+<p><strong>Fallback drill.</strong> Assign a lead per session. If acknowledgement stops, freeze electronic scoring on the affected court, mark display stale, read back last confirmed round/version and switch to numbered paper sheets with two-person confirmation. Keep one writer per court. On recovery compare server receipts with paper, enter only missing actions as supervised corrections, verify scores and bracket with both officials, then explicitly resume. If rules, access or connectivity gates fail, operate manually and defer public live scoring.</p>
+<h2 id="d--functional-preservation-matrix">D · Functional preservation matrix</h2>
+<p>Each row is a regression requirement. Nothing is approved for removal.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Capability</th>
+<th>Current baseline</th>
+<th>Target and acceptance check</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Convention Directory</td>
+<td>Directory review, search and refresh.</td>
+<td>Review ANE in place. Replay same occurrence twice, one ID. Different occurrence in same year survives. Manual locks and private bookings unchanged.</td>
+</tr>
+<tr class="even">
+<td>Deployment Operations</td>
+<td>Event, optional prep, Alpha8 workspace and Alpha92 index.</td>
+<td>Same ID via global and contextual links. Concurrent activation returns one pair. Archive/reactivate preserves children.</td>
+</tr>
+<tr class="odd">
+<td>Next Stop</td>
+<td>Selected poster route, references, copy, saved background, validation, generated history.</td>
+<td>Retain poster workflows and add date-derived public next stop. Changing an approved session marks relevant assets stale.</td>
+</tr>
+<tr class="even">
+<td>Readiness</td>
+<td>SQL 55/10/35, legacy estimates and UI counts.</td>
+<td>Compare old/new on examples. Single score source, no GET writes, no duplicate leaf.</td>
+</tr>
+<tr class="odd">
+<td>Packing</td>
+<td>Required tree, quantity, notes, loadouts.</td>
+<td>Filtered tasks. Mobile toggle reflected everywhere, quantities and parent lineage preserved.</td>
+</tr>
+<tr class="even">
+<td>Tasks</td>
+<td>Task tree, relative deadlines and templates.</td>
+<td>One authorized mutation. Test hierarchy, overdue filters, invalid cycles, owner labels and optional items.</td>
+</tr>
+<tr class="odd">
+<td>Budget</td>
+<td>Cost status, amounts, currencies, private booking amounts.</td>
+<td>One ledger. Reconcile totals by currency and context with no estimate duplication.</td>
+</tr>
+<tr class="even">
+<td>Travel, accommodation and badge</td>
+<td>Private prep records and timing controls.</td>
+<td>Preserve IDs, offsets and confirmations only for authorized operators. Negative public/cache checks.</td>
+</tr>
+<tr class="odd">
+<td>Scheduling</td>
+<td>Availability, printing, work blocks, overrides, trip offsets, sub-events, calendar contract.</td>
+<td>Shared session in every view, timezone and DST tests, preserve external IDs and reminders.</td>
+</tr>
+<tr class="even">
+<td>Where to Find Dusk</td>
+<td>Appearance flags, manual lines, suiting inheritance, poster-specific order.</td>
+<td>Same safe projector, exclusion for private, cancelled and not-going records, approved text only.</td>
+</tr>
+<tr class="odd">
+<td>Special Projects</td>
+<td>Project schema and public Donk page.</td>
+<td>Permanent page with zero or many links. Both navigation paths resolve one project deployment.</td>
+</tr>
+<tr class="even">
+<td>Case Studies</td>
+<td>Date-based archives, independent case studies and drafts.</td>
+<td>Preserve standalone rows and old URLs. Concurrent draft creation gives one unpublished row.</td>
+</tr>
+<tr class="odd">
+<td>Social Dispatch</td>
+<td>Master, ordered media, variants, drafts, previews, queue, history.</td>
+<td>Same IDs from all entry points. Verify each provider separately including assisted Snapchat.</td>
+</tr>
+<tr class="even">
+<td>Chaos Copilot</td>
+<td>Thread history, proposals, approvals, grants, analysis and attachments.</td>
+<td>Existing pending action can still be reviewed. Double approval executes once. Invalid scope rejected before context load.</td>
+</tr>
+<tr class="odd">
+<td>AI copywriting</td>
+<td>Structured composer review and global copy actions.</td>
+<td>Editable recommendations by variant, approved brand examples, no schedule effect from copy acceptance.</td>
+</tr>
+<tr class="even">
+<td>AI timing</td>
+<td>Historical hour buckets, web/general basis, confidence.</td>
+<td>Empty samples force low confidence. Surface conflict, alternative, rationale, expiry and DST choice.</td>
+</tr>
+<tr class="odd">
+<td>Scheduled publishing</td>
+<td>Cron, per-platform overrides, bounded retries.</td>
+<td>Fake clock and provider simulate overlap, stagger, material edit, crash and lease expiry. One confirmed send per authorized job.</td>
+</tr>
+<tr class="even">
+<td>Receipts</td>
+<td>Provider IDs, responses, published payloads and parent summaries.</td>
+<td>Existing provider IDs and historical fields unchanged. Ambiguous outcomes held. No requeue on rollback.</td>
+</tr>
+<tr class="odd">
+<td>Analytics</td>
+<td>Snapshot ingestion and display.</td>
+<td>Authorized same-platform samples deduplicate. Missing remains unknown, zero is a real value only when measured.</td>
+</tr>
+<tr class="even">
+<td>Media and brand</td>
+<td>Library, direct and junction links, brands, posters and private uploads.</td>
+<td>Preserve ordering, alt, overrides and fallback. Draft originals inaccessible without permission.</td>
+</tr>
+<tr class="odd">
+<td>Notifications and integrations</td>
+<td>Channel preferences, push, email and external contracts.</td>
+<td>One eligible delivery per occurrence/channel. Expired rows do not send. No Make polling restart.</td>
+</tr>
+<tr class="even">
+<td>Other public and account tools</td>
+<td>Auth/recovery, shop, quotes, map, links, preferences, PWA.</td>
+<td>Smoke-test redirects, public visibility, validation, subscriptions and role restrictions. No live submission in test.</td>
+</tr>
+<tr class="odd">
+<td>Donk Toss Live</td>
+<td>Planned. No verified tournament application.</td>
+<td>Two independent sessions, complete simulated tournaments, replay, corrections, reconnect, rotation and manual drill.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="e--risks-and-dependencies">E · Risks and dependencies</h2>
+<p>H/M/L describe comparative scope of impact, complexity, data migration risk and live operational risk. Risk is pre-mitigation. ANE gate means required for the affected capability to go live.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Work</th>
+<th>Impact</th>
+<th>Complexity</th>
+<th>Migration</th>
+<th>Operations</th>
+<th>Depends on</th>
+<th>Reversibility</th>
+<th>ANE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Authorization and public fields</td>
+<td>H</td>
+<td>M</td>
+<td>M</td>
+<td>H</td>
+<td>Real admin enrollment and reader inventory</td>
+<td>Stage grants after new readers. Fail closed on rollback.</td>
+<td>Gate</td>
+</tr>
+<tr class="even">
+<td>ANE verification and identity</td>
+<td>H</td>
+<td>M</td>
+<td>M</td>
+<td>H</td>
+<td>Official source and reviewed conflicts</td>
+<td>Restore prior references and reader flags</td>
+<td>Gate</td>
+</tr>
+<tr class="odd">
+<td>Lifecycle and case creation</td>
+<td>H</td>
+<td>M</td>
+<td>L</td>
+<td>H</td>
+<td>Draft-creation test, closeout policy</td>
+<td>Versioned function rollback, hold auto-close</td>
+<td>Urgent</td>
+</tr>
+<tr class="even">
+<td>Project links and sessions</td>
+<td>H</td>
+<td>M</td>
+<td>L</td>
+<td>M</td>
+<td>Verified edition and ownership</td>
+<td>Additive, hide feature, retain rows</td>
+<td>Gate</td>
+</tr>
+<tr class="odd">
+<td>Tournament scoring</td>
+<td>H</td>
+<td>H</td>
+<td>M</td>
+<td>H</td>
+<td>Rules, format, referee scope</td>
+<td>Freeze writes, replay log or paper</td>
+<td>Gate</td>
+</tr>
+<tr class="even">
+<td>Live display and PWA</td>
+<td>H</td>
+<td>M</td>
+<td>L</td>
+<td>H</td>
+<td>Match API and venue rehearsal</td>
+<td>Snapshot mode, manual board</td>
+<td>Gate</td>
+</tr>
+<tr class="odd">
+<td>Unified tasks and readiness</td>
+<td>H</td>
+<td>H</td>
+<td>H</td>
+<td>M</td>
+<td>Direct-edit repair, templates, formula</td>
+<td>Shadow reads and source mapping</td>
+<td>Defer migration</td>
+</tr>
+<tr class="even">
+<td>Social and AI</td>
+<td>H</td>
+<td>H</td>
+<td>H</td>
+<td>H</td>
+<td>Account evidence, immutable approval and fake provider</td>
+<td>Hold uncertain jobs, preserve dispatcher state</td>
+<td>Preserve now</td>
+</tr>
+<tr class="odd">
+<td>Workspace and public redesign</td>
+<td>M</td>
+<td>M</td>
+<td>L</td>
+<td>M</td>
+<td>Canonical reader, content permissions</td>
+<td>Old routes behind flags</td>
+<td>Minimal embed only</td>
+</tr>
+<tr class="even">
+<td>Automation cleanup</td>
+<td>M</td>
+<td>M</td>
+<td>M</td>
+<td>H</td>
+<td>Delivery audit and dependency evidence</td>
+<td>Single scheduler, restore prior handler</td>
+<td>No broad cutover</td>
+</tr>
+<tr class="odd">
+<td>Release and recovery</td>
+<td>H</td>
+<td>M</td>
+<td>L</td>
+<td>H</td>
+<td>Backups, trained officials, simulated load</td>
+<td>Last safe build and manual mode</td>
+<td>Gate</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="f--migration-and-implementation-roadmap">F · Migration and implementation roadmap</h2>
+<h3 id="migration-protocol-for-every-ticket">Migration protocol for every ticket</h3>
+<ol type="1">
+<li><strong>Baseline.</strong> Capture the actual deployment revision and catalog fingerprint. Verify restore capability in isolation, permissions, counts and audit retention. Record a private migration manifest with old table/ID, proposed table/ID, evidence, decision, operator, version and time. Keep unresolved matches separate. Use synthetic fixtures and anonymized staging with providers, Cron and outgoing hooks disabled. Never copy live tokens or scheduled jobs to an executable test queue.</li>
+<li><strong>Expand.</strong> Add nullable links or new tables with default-deny policies first. Keep old readers and URLs. Compare schema against the real prerequisites, review FK delete actions, validate existing duplicates and orphans. Check locks and a bounded write fence around conflicting activation. No full historical script replay.</li>
+<li><strong>Backfill by explicit lineage.</strong> Preserve existing series, edition, catalog and event mappings. Never rematch by year alone. Verify ANE's own primary source and alias, compare local-day semantics, retain non-conventions. Quarantine ambiguous same-name rows, case slugs, duplicate external IDs, cost matches and project assignments for review. Confirm one-to-one counts before unique validation.</li>
+<li><strong>Translate task trees in staging.</strong> Map packing label → title, category/quantity → packing metadata, packed → done/todo, required → required and readiness eligibility, parent_item_id → mapped parent_task_id. Retain source, notes, order, due dates, template ancestry and all external identifiers. Preserve UUIDs if collision-free, otherwise persist a deterministic one-to-one crosswalk. Unknown completion times remain unknown. Build IDs before linking children. Validate counts, graph, eligible leaves, group totals and repeat execution. Do not infer duplicates from similar titles.</li>
+<li><strong>Shadow, then switch one writer.</strong> Compare projections, public HTML, URLs, timezone boundaries, grants, counts, totals, audit records and elapsed job times. Reconcile changes since baseline in a short scoped write fence. Keep a single authoritative writer per entity, use compatibility adapters for old clients. Never count old packing and mapped tasks concurrently in triggers. Switch scoring source atomically with the writer. Keep old columns read-only until approved retirement.</li>
+<li><strong>Protect publishing throughout.</strong> Avoid touching jobs in unrelated migrations. Before a queue change capture IDs, state, approved version, effective UTC times, attempts, scheduled payload and receipt hashes. Recheck for new jobs and in-flight claims. Drain only the changing consumer if necessary, keep Cron and other branches operating, prevent two dispatchers, compare every row at handoff and observe the first due run. Never reconstruct the queue from parent posts. Preserve failed and approved states. Record unexpected remote outcomes for investigation.</li>
+<li><strong>Rollback.</strong> A missing ID, public leak, duplicate claim, wrong score or unapproved diff stops cutover. Disable only the affected feature, quarantine writes, reconcile delta logs through the old mapping, restore compatible readers and verify counts plus permissions. Retain new rows and audit trails. No database-wide rewind across external sends. Restore backups into isolation and reconcile if necessary. Deletion of redundant structures, cron contracts, copies or dependencies needs a separate reviewed proposal and explicit approval.</li>
+</ol>
+<h3 id="milestones-and-discrete-tickets">Milestones and discrete tickets</h3>
+<p>Rehearse full operations before the release freeze. Prioritize permissions, verified scoring, safe recovery and paper continuity. Defer visual enhancements, analytics expansion and unrelated data consolidation if the rehearsal window tightens.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Ticket and objective</th>
+<th>Files or systems and dependency</th>
+<th>Proposed change</th>
+<th>Acceptance and test</th>
+<th>Migration and rollback</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0A · Protect the baseline</td>
+<td>Auth, Alpha7, Alpha8 and fixture scripts. Needs approved role model.</td>
+<td>Add two-operator regression harness and central actor checks.</td>
+<td>Known operator succeeds, viewer/other owner denied. No unauthorized privileged read.</td>
+<td>No data changes. Hold access closed if rollback needed.</td>
+</tr>
+<tr class="even">
+<td>0B · Resolve event evidence now</td>
+<td>Directory admin, ANE organizer and rules owner. Independent of 0A.</td>
+<td>Record official date precision, venue, timezone, slots, age rules, tournament format and versioned examples.</td>
+<td>Owner signs source and disputed rulings. Existing occurrence matched once.</td>
+<td>Review packet only. Leave unverified facts untouched.</td>
+</tr>
+<tr class="odd">
+<td>0C · Protect public readers</td>
+<td>repository, incident-report, Next Stop, media, grants. Needs reader inventory.</td>
+<td>Define a public projection, separate draft storage and test publication rules.</td>
+<td>Anonymous, direct object, cache, private parent and unpublished child negative tests pass.</td>
+<td>Add safe view and staged grants. Revert reader to last safe view or withhold content.</td>
+</tr>
+<tr class="even">
+<td>0D · Verify operational behavior</td>
+<td>Workspace records, readiness and case creation. Needs isolated v31 fixture.</td>
+<td>Validate task status, keep reads free of side effects, validate draft creation, distinguish date from closure.</td>
+<td>Toggle persists and SQL recomputes once. Two concurrent draft requests yield one draft. Isolate failures between deployments.</td>
+<td>Separate code and reviewed function changes. Keep existing cases. Restore prior safe handler and hold auto-completion if needed.</td>
+</tr>
+<tr class="odd">
+<td>1A · Canonical ANE pair</td>
+<td>Directory server, Alpha8 deploy, Alpha92 events, admin events and catalog deploy. Depends 0A/B/D.</td>
+<td>Verify existing edition through review, guard duplicates, create/reactivate transaction, introduce shared effective facts reader.</td>
+<td>Parallel requests reuse IDs. Non-conventions unaffected. Compare date-only, cancelled, missing-end and same-year fixtures.</td>
+<td>Add index, archival fields and alias only after checks. Roll back reader and restore reviewed mappings.</td>
+</tr>
+<tr class="even">
+<td>1B · Two private sessions</td>
+<td>projects, new link, sub-events, Alpha9 and dashboard. Depends 1A and 0A.</td>
+<td>Create one permanent project and one project deployment in staging. Add two independent session contexts with validated ownership.</td>
+<td>Two entry paths return identical link, mismatched prep rejected, prior session history unchanged.</td>
+<td>Additive FK and unique pair. Disable routes and preserve session records.</td>
+</tr>
+<tr class="odd">
+<td>3A · Rules and test vectors</td>
+<td>Proposed src/lib/donk-toss and fixtures. Depends 0B only.</td>
+<td>Implement pure versioned reducer against authoritative examples.</td>
+<td>Unit and property tests for every rule branch, order of operations, disputed outcomes, ties, response windows, terminal states and replay.</td>
+<td>Code only. Pin previous rules per match. Unverified rules block electronic play.</td>
+</tr>
+<tr class="even">
+<td>3B · Tournament core</td>
+<td>Session schema, assignment checks and typed match command. Depends 1B and 3A for scoring.</td>
+<td>Entrants, approved bracket format, courts, referee scope, atomic log, undo and advancement.</td>
+<td>Two concurrent courts, simultaneous same-version requests, duplicate retries, revocation, stale undo, byes and round advancement tested.</td>
+<td>Add restricted tables and transaction. Freeze and replay, never truncate history.</td>
+</tr>
+<tr class="odd">
+<td>3C · Devices and display</td>
+<td>Session dashboard, manifest, service worker, public projection and Realtime. Depends 0C and 3B.</td>
+<td>Mobile remote, fullscreen scoreboard, embeddable display, snapshot recovery and stale indication.</td>
+<td>Real phones and projector. Disconnect, reconnect, stale device, duplicate tap and reassignment. No cross-session update.</td>
+<td>Optional safe channel only. Switch to snapshots or paper.</td>
+</tr>
+<tr class="even">
+<td>8A · ANE go/no-go</td>
+<td>Mission Control, hosts and officials. Depends 3C.</td>
+<td>Simulate two entire tournaments, backup restore and paper recovery. Check schedule, reminders and social queue passively.</td>
+<td>Replay equals final scores and bracket. Both sessions isolated, staff can recover without development tools. Record sign-off and freeze.</td>
+<td>No production reset. Disable remote/display and use printed sheets if gate fails.</td>
+</tr>
+<tr class="odd">
+<td>2A · Unified task migration</td>
+<td>prep_tasks, packing_items, templates, Alpha8 and Copilot. After ANE unless isolated.</td>
+<td>Translate trees and proposals. Provide one master list with filtered mobile controls.</td>
+<td>Source crosswalk complete, template instantiated twice independently, completion consistent from every view.</td>
+<td>Backfill shadow rows, switch one writer. Reverse-map deltas before reverting.</td>
+</tr>
+<tr class="even">
+<td>2B · Readiness parity</td>
+<td>SQL helpers, summary, badges and con-ops. Depends 2A and formula approval.</td>
+<td>Compare grouped 65/35 against historical score, switch canonical calculation.</td>
+<td>Validate all examples, optional leaves, empty and exempt cases, no duplicate scoring.</td>
+<td>Keep old scores as historical snapshots. Revert compatible function and recompute once.</td>
+</tr>
+<tr class="odd">
+<td>4A · Workspace consolidation</td>
+<td>DashboardNav, Alpha8/92, Posts, media, schedule and ledger. Depends 1B.</td>
+<td>Three contextual loaders with typed parent IDs, authorization and shared tabs.</td>
+<td>Navigate from both directions. Aggregates match source IDs and budgets by currency.</td>
+<td>Add context FKs only where needed. Restore previous links without moving data.</td>
+</tr>
+<tr class="even">
+<td>5A · Public modules</td>
+<td>App routes, archive, incident-report, DonkHero, poster generation. Depends 0C and 4A.</td>
+<td>Code registry, lifecycle layouts, canonical URLs, safe next stop, recap links.</td>
+<td>Golden pages for private/unlisted/public, past/current/future, projects on/off, age restrictions, old slugs and map.</td>
+<td>Add only reviewed aliases/visibility. Revert flag and cache safely.</td>
+</tr>
+<tr class="odd">
+<td>6A · Social safety</td>
+<td>Posts API, jobs, reconcile, adapters, tick. Preserve now, major changes after freeze.</td>
+<td>Approval hash, scoped connection resolution, leases, attempt reconciliation, individual clocks.</td>
+<td>Fake provider handles partial success, token expiry, timeout, receipt-write failure, stagger and conflicting approval. No duplicate external replay.</td>
+<td>Add nullable metadata, compare job manifest before/after. Revert to single compatible worker, hold unknowns.</td>
+</tr>
+<tr class="even">
+<td>6B · Shared Copilot and evidence</td>
+<td>Alpha7, global chat, review-context, PostManager and metrics. Depends 6A and 0A.</td>
+<td>Unified typed review registry, edit/reject, recommendation confidence and calendar.</td>
+<td>Legacy pending approvals survive. Invalid media IDs, malformed model output, DST and stale target tests. Copy cannot publish.</td>
+<td>Version actions and preserve old decoders. Disable new generator independently.</td>
+</tr>
+<tr class="odd">
+<td>7A · Automation and debt</td>
+<td>Tick, Make contracts, notification helpers, CI and docs. Depends on consumer inventory.</td>
+<td>Monitor child outcomes, catch up valid reminders, define delivery expiry, fix lint/build reproducibility and baseline SQL.</td>
+<td>Fault-injected tick, expired rows never sent, no second poller, clean fixture restore and checks.</td>
+<td>Scope dedupe change first. Roll back individual branches. Separate approval before any removal.</td>
+</tr>
+<tr class="even">
+<td>8B · Wider release</td>
+<td>Staging, Vercel, Supabase and release checks. Depends on each affected ticket.</td>
+<td>Rehearse additive migrations and restore, full permissions and URL matrix, staged rollout and monitoring.</td>
+<td>Compare snapshots, run complete regression, check planned delivery and live fallback. Deployment owner signs off.</td>
+<td>Keep compatible builds and forward recovery script. No destructive rollback.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="g--proposed-architecture-decisions-and-approvals">G · Proposed architecture decisions and approvals</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>ADR</th>
+<th>Recommendation and rationale</th>
+<th>Alternative and approval needed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01 · Application</td>
+<td>Keep one Next/Supabase app with shared functions and typed project modules. Existing stack already serves all surfaces.</td>
+<td>Separate live app duplicates identity and deploy work. Approve one product with scoped referee access.</td>
+</tr>
+<tr class="even">
+<td>02 · Identity</td>
+<td>Edition remains authoritative. Event is unique participation identity, prep its private extension. Project deployment links directly to edition to allow a project without a personal prep.</td>
+<td>Linking only to prep simplifies joins but forces personal planning. Confirm one Dusk deployment per edition across operators and whether a project session must always have a prep.</td>
+</tr>
+<tr class="odd">
+<td>03 · Publication</td>
+<td>Private by default for new records, explicit public derivatives, unlisted direct-only. Separate activation, public timing and closeout.</td>
+<td>Confirm allowed age gate, consent/display names, moderation, release authority and historical retention. Define the shared-record policy.</td>
+</tr>
+<tr class="even">
+<td>04 · Tasks</td>
+<td>One tree with grouped operational scoring preserves historical emphasis and removes the second list.</td>
+<td>Approve group weights, waiver semantics, critical gates, empty/N/A policy and budget-by-count proxy after shadow comparison.</td>
+</tr>
+<tr class="odd">
+<td>05 · Publishing</td>
+<td>One Cron plus authorized native adapters, one job per post/platform, conditional versioned approval. Keep scheduling consolidated.</td>
+<td>Approve notification retention, priority of provider support, any metric scopes and handling of unresolved sends. Multiple accounts per platform require a future uniqueness decision.</td>
+</tr>
+<tr class="even">
+<td>06 · Tournament</td>
+<td>Server-only deterministic calculation, transaction plus log, two sessions, verified rollback and paper fallback.</td>
+<td>Confirm rules owner, authoritative text, session-specific variants, bracket/capacity, referee authority, disputes and venue conditions. No unsourced scoring defaults.</td>
+</tr>
+<tr class="odd">
+<td>07 · Retirement</td>
+<td>Preserve all legacy routes, cases, jobs, assets and history until measured cutover.</td>
+<td>Explicit separate approval required for any deletion, external scenario removal, disabled workflow or irreversible schema cleanup.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="release-gates-for-the-ane-lead">Release gates for the ANE lead</h3>
+<ul>
+<li><strong>Before staging</strong> — identify a known administrator and recovery path. Confirm which legacy records can be shared. Attach the edition evidence and both session approvals to the review. A date-only record cannot establish a throw time.</li>
+<li><strong>Before live rehearsal</strong> — pin the signed rules hash to each session. Assign two distinct sample courts, swap a referee mid-match and verify the prior referee loses write authority. Run independent sessions with overlapping action IDs and no cross-talk. Confirm the public stream excludes roster contact and restricted material.</li>
+<li><strong>Before travel</strong> — compare paper result, replayed action log, final match, bracket and public display. Require zero unexplained differences, zero duplicate points and zero unauthorized writes. Check venue network, projector, spare devices, charging, printed brackets, rules and a named manual lead. Test how the operator suspends broadcasting without losing match state.</li>
+<li><strong>During freeze</strong> — no unrelated schema cutover, provider migration, AI auto-approval or paid polling. Monitor job ages and receipts. Publish a result only after an authorized review.</li>
+</ul>
+<h3 id="first-implementation-assignment-for-review">First implementation assignment for review</h3>
+<p><strong>Ticket 0A — deployment access regression tests.</strong> Deliver a focused pull request with synthetic fixtures for a convention edition, deployment, prep and multiple operators. Confirm the authorized owner can read and manage the intended deployment. Cover anonymous, viewer, cross-owner, administrator, unassigned and revoked cases. Denied requests must disclose no private data, perform no domain writes and call no AI or provider. Typecheck and run isolated release tests. Keep production configuration, account provisioning, schema and publishing jobs outside this assignment.</p>
+<h2 id="verification-appendix">Verification appendix</h2>
+<h3 id="verification-log">Verification log</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>Result and boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>npm ci --ignore-scripts --no-audit --no-fund</code></td>
+<td>Installed in separate archive only. No changes to repository lockfile.</td>
+</tr>
+<tr class="even">
+<td><code>npm run typecheck -- --incremental false</code></td>
+<td>Pass.</td>
+</tr>
+<tr class="odd">
+<td><code>node scripts/verify-alpha-v30.mjs</code>, <code>verify-alpha-v31.mjs</code> and <code>verify-alpha-v31-1.mjs</code></td>
+<td>Structural checks passed.</td>
+</tr>
+<tr class="even">
+<td><code>node scripts/verify-alpha-v31-2.mjs --database</code></td>
+<td>18 top-level checks passed on retry. No production connection.</td>
+</tr>
+<tr class="odd">
+<td><code>npm run lint</code></td>
+<td>Failed, outdated CLI.</td>
+</tr>
+<tr class="even">
+<td><code>npm run build</code></td>
+<td>Worker bind denied twice.</td>
+</tr>
+<tr class="odd">
+<td><code>npm run build -- --webpack</code></td>
+<td>Passed, 72/72 reported by the static generation step. No Supabase keys.</td>
+</tr>
+</tbody>
+</table></div>
+</main></html>
