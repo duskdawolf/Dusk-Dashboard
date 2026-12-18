@@ -7,7 +7,12 @@ import { DrawEditor } from "./DrawEditor";
 import { MatchDesk } from "./MatchDesk";
 
 type Session = { id: string; title: string; status: string };
+type Publication = {
+  project: { published: boolean };
+  links: { id: string; visibility: "private" | "unlisted" | "public" }[];
+};
 type Catalog = {
+  canSetVisibility: boolean;
   project: { id: string; name: string } | null;
   editions: { id: string; name: string; start_at: string }[];
 };
@@ -38,6 +43,7 @@ const load = (id: string) => request<Workspace>(endpoint + "?sessionId=" + id);
 
 export function TournamentControl({ defaults }: { defaults: SessionRules["stages"] }) {
   const [catalog, setCatalog] = useState<Catalog>();
+  const [parent, setParent] = useState<Publication>();
   const [link, setLink] = useState("");
   const [list, setList] = useState<Session[]>([]);
   const [selected, select] = useState("");
@@ -47,6 +53,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
   const [stale, setStale] = useState(false);
   const generation = useRef(0);
   const t = current?.tournament;
+  const listed = parent?.links[0]?.visibility === "public";
   async function run(callback: () => Promise<void>) {
     generation.current++;
     setBusy(true);
@@ -61,10 +68,16 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
   }
 
   async function open(owner: string, id = "") {
-    const [rows, workspace] = await Promise.all([sessions(owner), id ? load(id) : null]);
+    const [rows, workspace, publication] = await Promise.all([
+      sessions(owner),
+      id ? load(id) : null,
+      request<Publication>(projects + "?linkId=" + owner),
+    ]);
+    if (publication.links[0]?.id !== owner) throw new Error("Refresh project access.");
     if (workspace && workspace.session.project_deployment_id !== owner)
       throw new Error("Session belongs to another edition.");
     setLink(owner);
+    setParent(publication);
     setList(rows);
     select(id);
     setCurrent(workspace);
@@ -235,6 +248,44 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                 New Tournament Deployment
               </button>
             </div>
+            {parent && (
+              <div className="space-y-2">
+                <p>
+                  Permanent project {parent.project.published ? "published" : "unpublished"} · Edition link{" "}
+                  {parent.links[0].visibility}
+                </p>
+                <p className="text-sm text-slate-300">
+                  This link controls discovery for all sessions here. Each session still requires its own
+                  schedule, audience and broadcast approval.
+                </p>
+                {catalog?.canSetVisibility && (
+                  <button
+                    className="button-secondary"
+                    disabled={!listed && !parent.project.published}
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          listed
+                            ? "Hide this entire edition link, including any published results?"
+                            : "Make this edition link public? This reveals all previously approved, eligible sessions and results for this edition.",
+                        )
+                      )
+                        return;
+                      void run(async () => {
+                        await request(projects, {
+                          action: "setVisibility",
+                          linkId: link,
+                          visibility: listed ? "private" : "public",
+                        });
+                        await open(link, current ? selected : "");
+                      });
+                    }}
+                  >
+                    {listed ? "Hide edition link" : "Publish edition link"}
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {list.map((row) => (
                 <button
