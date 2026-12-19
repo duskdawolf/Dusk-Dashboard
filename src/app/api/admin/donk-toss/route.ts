@@ -52,7 +52,7 @@ export async function GET(request: Request) {
         .limit(100),
     ]);
     if (project.error || editions.error) throw project.error || editions.error;
-    return reply({ project: project.data, editions: editions.data });
+    return reply({ project: project.data, editions: editions.data, canSetVisibility: user.role === "admin" });
   } catch (error) {
     return failure(error);
   }

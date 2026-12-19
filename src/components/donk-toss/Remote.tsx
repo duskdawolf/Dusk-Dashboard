@@ -83,6 +83,7 @@ export function Remote({ data, at, stale, preview, send }: Props) {
   }, [storage, preview]);
   useEffect(() => {
     reset();
+    setPaper("");
   }, [game?.revision]);
   useEffect(() => {
     reset();
