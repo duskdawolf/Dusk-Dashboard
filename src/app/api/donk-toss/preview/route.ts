@@ -1,6 +1,9 @@
+import { publicTournamentsEnabled } from "@/lib/donk-toss/publication";
 import { demoSchema, exhibition } from "@/lib/donk-toss/exhibition";
 
 export async function POST(request: Request) {
+  if (!publicTournamentsEnabled())
+    return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   try {
     const raw = await request.text();
     if (raw.length > 48000) return new Response(null, { status: 413 });

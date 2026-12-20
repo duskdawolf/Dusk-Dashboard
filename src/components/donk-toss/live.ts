@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardGame } from "@/lib/donk-toss/projection";
 
 export const versionOf = (value: { seq: number }) => value.seq;
-export const isActive = (m: BoardGame) => ["live", "manual", "paused"].includes(m.status);
+export const isActive = (m: BoardGame) => m.reviewLive || ["live", "manual", "paused"].includes(m.status);
 export function roundName(slot: number) {
   const count = 2 ** (Math.floor(Math.log2(slot)) + 1);
   return count === 2

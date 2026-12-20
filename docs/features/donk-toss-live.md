@@ -4,7 +4,7 @@
 
 ## Try it without any live data
 
-Open `/donk-toss/preview`. Pick a court, trigger **Immaculate**, wait for Farewell, then choose **Defend**. Try **Sitting** on a second court before the first reveal ends. **Final** focuses the championship. **Sitting** there shows the champion reveal and returns to the bracket. The scene selector includes an idle mat, overtime and paginated 16/32-place draws. Reset returns to four courts.
+For an isolated R5.1 exhibition only, set `DONK_TOSS_PUBLIC_ENABLED=true` on the local test server. The [release switch](donk-toss-deployment.md) defaults closed. Open `/donk-toss/preview`. Pick a court, trigger **Immaculate**, wait for Farewell, then choose **Defend**. Try **Sitting** on a second court before the first reveal ends. **Final** focuses the championship. **Sitting** there shows the champion reveal and returns to the bracket. The scene selector includes an idle mat, overtime and paginated 16/32-place draws. Reset returns to four courts.
 
 Switch between **Arena**, **Referee** and **Live Center** to inspect the same exhibition. The wireless icon simulates a dropped court. Changing scenes and some demonstration shortcuts (including Skunk) load a new synthetic situation. The preview stores a bounded script in this tab. Its [stateless endpoint](../../src/app/api/donk-toss/preview/route.ts) replays it with the real rules, synthetic aliases, local IDs and a simulated clock. It cannot address an actual session or write a score. No Supabase or provider connection is needed.
 

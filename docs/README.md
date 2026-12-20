@@ -27,6 +27,7 @@ This public edition records the Alpha v31.2 baseline and proposed roadmap. Downl
 | Furry Donk Toss Live rules, replay and R2 verification | [Scoring engine](features/donk-toss-scoring.md) |
 | Master Control, independent tournaments, receipts, safe feeds and R3 verification | [Tournament operations](features/donk-toss-operations.md) |
 | Arena, referee remote, Live Center, archive, preview and R4 verification | [Live tournament products](features/donk-toss-live.md) |
+| R5.1 milestone status, staging evidence, migrations, deployment and rollback | [Deployment readiness](features/donk-toss-deployment.md) |
 | R5 release evidence, PRD audit and outstanding gates | [Go/no-go report](features/donk-toss-release.md) |
 | Tournament setup, privacy controls and paper recovery | [Operator runbook](features/donk-toss-operator.md) |
 | Phone controls, rulings and interruptions | [Referee quick start](features/donk-toss-referee.md) |

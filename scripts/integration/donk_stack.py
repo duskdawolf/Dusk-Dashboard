@@ -179,6 +179,7 @@ def fixture():
         """,
             Path("supabase/migrations/20261219_donk_toss_tournaments.sql").read_text(),
             Path("supabase/migrations/20261220_donk_toss_display.sql").read_text(),
+            Path("supabase/migrations/20261221_donk_toss_reviews.sql").read_text(),
         ]
     )
 
@@ -289,6 +290,40 @@ def stack():
             users.append({"id": uid, "email": email, "password": password})
         yield sql, users
 
+        # Never export fixture credentials. Exercise logical recovery entirely
+        # inside this disposable PostgreSQL container with its existing roles.
+        digest = """
+        select md5(jsonb_agg(to_jsonb(a) order by session_id,seq)::text) from toss.actions a;
+        select md5(jsonb_agg(to_jsonb(m) order by session_id,slot)::text) from toss.matches m;
+        select md5(jsonb_agg(to_jsonb(t) order by session_id)::text) from toss.tournaments t;
+        select count(*) from toss.tournaments where signed_at is not null;
+        """
+        before = sql(digest)
+        docker(
+            "exec",
+            pg,
+            "sh",
+            "-ec",
+            "set -o pipefail; createdb -U postgres recovery_test; "
+            "pg_dump -U postgres -Fc postgres | pg_restore -U postgres -e -d recovery_test",
+        )
+        restored = docker(
+            "exec",
+            "-i",
+            pg,
+            "psql",
+            "-XqAt",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-U",
+            "postgres",
+            "-d",
+            "recovery_test",
+            data=digest,
+        )
+        assert before == restored, "Recovered receipts or results differ"
+        print("Disposable logical restore matched every journal entry, match and tournament", flush=True)
+
 
 @contextlib.contextmanager
 def application():
@@ -309,7 +344,12 @@ def application():
         ]:
             shutil.copyfile(name, out / name)
         (out / "node_modules").symlink_to(Path("node_modules").resolve())
-        env = {**CLEAN, "NEXT_PUBLIC_SUPABASE_URL": API, "NEXT_PUBLIC_SUPABASE_ANON_KEY": ANON}
+        env = {
+            **CLEAN,
+            "DONK_TOSS_PUBLIC_ENABLED": "true",
+            "NEXT_PUBLIC_SUPABASE_URL": API,
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY": ANON,
+        }
         print("Building an isolated copy", flush=True)
         sp.run(
             ["node_modules/.bin/next", "build", "--webpack"],

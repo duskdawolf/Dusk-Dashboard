@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { start, stop, sql, race } from "./postgres.mjs";
 import "../contracts/offline.mjs";
 
+process.env.DONK_TOSS_PUBLIC_ENABLED = "true";
 const file = (name) => readFileSync(name, "utf8");
 const user = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const admin = user(1);
@@ -45,6 +46,7 @@ before(async () => {
   );
   sql(file("supabase/migrations/20261219_donk_toss_tournaments.sql"));
   sql(file("supabase/migrations/20261220_donk_toss_display.sql"));
+  sql(file("supabase/migrations/20261221_donk_toss_reviews.sql"));
   sql(`insert into profiles values ('${user(6)}','viewer'),('${user(7)}','viewer'),('${user(8)}','viewer');
     update convention_editions set verification_status='official',verified_at=now(),website_url='https://example.invalid/test';`);
   personal = personalState();
@@ -719,4 +721,151 @@ test("an approved projector can show restricted and private finals while public 
   } finally {
     delete db.rpc;
   }
+});
+
+const { prepareReview } = await import("@/lib/donk-toss/tournament");
+function reviewArgs(s, slot, kind = "review", extra = {}) {
+  const m = match(s, slot);
+  const slots = [];
+  for (let n = slot; n; n = Math.floor(n / 2)) slots.push(n);
+  const input = management.parse({
+    sessionId: s.session.id,
+    seq: s.tournament.seq,
+    command: {
+      kind,
+      slots,
+      matchId: m.id,
+      reason: "PRIVATE adjudication",
+      confirmed: true,
+      ...(m.review ? { reviewId: m.review.id } : {}),
+      ...extra,
+    },
+  });
+  return {
+    p_actor: admin,
+    p_session: s.session.id,
+    p_seq: s.tournament.seq,
+    p_command: prepareReview(s, admin, input.command),
+  };
+}
+const review = (...args) => call("donk_review", reviewArgs(...args));
+
+test("concurrent review, downstream suspension, correction, independent branch and signed replay", async () => {
+  const sid = initialize(8);
+  const sibling = snapshot(first);
+  publish(sid);
+  assign(snapshot(sid), [4, 5, 6, 7]);
+  for (const n of [1, 2, 3, 4]) {
+    grant(sid, n, n + 3);
+    beginMatch(sid, n + 3);
+  }
+  for (const n of [4, 5]) play(sid, n, "sitting");
+  assign(snapshot(sid), [2]);
+  beginMatch(sid, 2);
+  play(sid, 2, "feet");
+  const before = snapshot(sid);
+  const stale = candidate(before, 2, toss("miss"));
+  const open = reviewArgs(before, 4);
+  assert.throws(() => call("donk_review", { ...open, p_actor: user(4) }), /42501/);
+  assert.throws(() => reviewArgs(before, 4, "review", { reason: " " }));
+  assert.throws(() => reviewArgs(before, 4, "review", { slots: [4] }), /impact/);
+  await assert.rejects(race(statement("donk_review", open)), /stale review/);
+  const held = snapshot(sid);
+  assert.deepEqual(
+    held.matches.filter((m) => m.review_count).map((m) => m.slot),
+    [1, 2, 4],
+  );
+  assert.ok(match(held, 2).state.clock.paused);
+  assert.equal(held.actions.filter((a) => a.kind === "review").length, 1);
+  assert.throws(() => accept(stale), /42501/);
+  assert.throws(() => play(sid, 2, "sitting"), /supervisor/);
+  assert.throws(() => review(held, 5), /overlapping/);
+  assert.throws(() => control(sid, 2, "freeze"), /review/);
+  assert.throws(
+    () =>
+      manage(held, { kind: "forfeit", matchId: match(held, 2).id, winner: match(held, 2).a, reason: "Late" }),
+    /review/,
+  );
+  const publicHeld = live(sid);
+  assert.equal(publicHeld.status, "under review");
+  assert.doesNotMatch(JSON.stringify(publicHeld), /PRIVATE|previous|reviewId|reason/);
+  assert.equal(publicHeld.matches.find((g) => g.slot === 2).status, "review");
+  play(sid, 6, "sitting");
+  play(sid, 7, "sitting");
+  assert.throws(() => review(held, 4, "uphold"), /stale review/);
+  const replacement = match(before, 4).b;
+  const ruling = reviewArgs(snapshot(sid), 4, "correct", { winner: replacement });
+  assert.throws(() =>
+    call("donk_review", { ...ruling, p_command: { ...ruling.p_command, reviewId: randomUUID() } }),
+  );
+  call("donk_review", ruling);
+  const corrected = snapshot(sid);
+  verifyResults(corrected);
+  assert.equal(match(corrected, 2).a, replacement);
+  assert.equal(match(corrected, 2).setup, null);
+  assert.equal(match(corrected, 4).method, "ruling");
+  assert.equal(match(corrected, 3).a, match(corrected, 6).winner);
+  assert.deepEqual(corrected.actions.slice(0, before.actions.length), before.actions);
+  assert.equal(corrected.actions.at(-1).receipt.previous[1].state.clock.paused, true);
+  assert.doesNotMatch(JSON.stringify(live(sid)), /PRIVATE|previous|reviewId/);
+  assign(corrected, [2, 3]);
+  beginMatch(sid, 2);
+  assert.throws(() => accept(stale));
+  beginMatch(sid, 3);
+  play(sid, 2, "sitting");
+  play(sid, 3, "sitting");
+  assign(snapshot(sid), [1]);
+  beginMatch(sid, 1);
+  play(sid, 1, "sitting");
+  const finished = snapshot(sid);
+  review(finished, 4);
+  assert.equal(live(sid).champion, null);
+  assert.throws(() => manage(snapshot(sid), { kind: "sign", confirmed: true }), /Review/);
+  review(snapshot(sid), 4, "uphold");
+  verifyResults(snapshot(sid));
+  manage(snapshot(sid), { kind: "sign", confirmed: true });
+  assert.throws(() => review(snapshot(sid), 4), /locked/);
+  assert.deepEqual(snapshot(first).matches, sibling.matches);
+});
+
+test("separate holds retain shared dependencies, block start, uphold and supervised replay rotate writers", () => {
+  const sid = initialize(4);
+  assign(snapshot(sid), [2, 3]);
+  for (const slot of [2, 3]) {
+    grant(sid, slot - 1, slot + 2);
+    beginMatch(sid, slot);
+    play(sid, slot, "sitting");
+  }
+  assign(snapshot(sid), [1]);
+  review(snapshot(sid), 2);
+  review(snapshot(sid), 3);
+  assert.equal(match(snapshot(sid), 1).review_count, 2);
+  review(snapshot(sid), 2, "uphold");
+  assert.throws(() => beginMatch(sid, 1), /review/);
+  review(snapshot(sid), 3, "uphold");
+  beginMatch(sid, 1);
+  play(sid, 1, "feet");
+  review(snapshot(sid), 1);
+  review(snapshot(sid), 1, "uphold");
+  assert.ok(match(snapshot(sid), 1).state.clock.paused);
+  play(sid, 1, { kind: "resume", reason: "Clear" });
+  play(sid, 1, "sitting");
+  review(snapshot(sid), 2);
+  review(snapshot(sid), 2, "replay");
+  const reset = snapshot(sid);
+  assert.equal(match(reset, 1).winner, null);
+  assert.equal(match(reset, 1).a, null);
+  assert.equal(match(reset, 1).b, match(reset, 3).winner);
+  for (const slot of [2, 1]) {
+    assign(snapshot(sid), [slot]);
+    beginMatch(sid, slot);
+    play(sid, slot, "sitting");
+  }
+  const final = snapshot(sid);
+  assert.equal(
+    final.actions.filter((a) => a.kind === "score" && a.match_id === match(final, 2).id).length,
+    2,
+  );
+  verifyResults(final);
+  manage(final, { kind: "sign", confirmed: true });
 });

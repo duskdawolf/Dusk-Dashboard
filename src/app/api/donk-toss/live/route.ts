@@ -1,3 +1,4 @@
+import { publicTournamentsEnabled } from "@/lib/donk-toss/publication";
 import { z } from "zod";
 import { createUserSupabaseClient } from "@/lib/supabase/server";
 import { denied, failure, reply, snapshot } from "@/lib/donk-toss/server";
@@ -17,6 +18,7 @@ const query = z
   .refine((q) => q.after === undefined || q.before === undefined);
 
 export async function GET(request: Request) {
+  if (!publicTournamentsEnabled()) return denied();
   try {
     const { sessionId, ...window } = query.parse(Object.fromEntries(new URL(request.url).searchParams));
     const db = await createUserSupabaseClient();

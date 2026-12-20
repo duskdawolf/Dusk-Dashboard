@@ -1,6 +1,8 @@
 # Donk Toss Live · R5 release decision
 
-**NO-GO for electronic tournament operation and public release.** Local integration passed. An isolated hosted target, physical rehearsals and owner approval remain open. Keep the paper bracket and two-person scoresheets available. If an essential gate fails, operate manually and leave live coverage off.
+**Historical R5 decision at 8bbb2a7.** The [R5.1 deployment record](donk-toss-deployment.md) now governs the four distinct milestones. The remaining text records the earlier assessment.
+
+**R5 held electronic competition and public release.** Local integration passed. An isolated hosted target, physical rehearsals and owner approval remain open. Keep the paper bracket and two-person scoresheets available. If an essential gate fails, operate manually and leave live coverage off.
 
 Reviewed [PR #5](https://github.com/duskdawolf/Dusk-Dashboard/pull/5) at `d748217` against [PRD v1.3](https://github.com/duskdawolf/Dusk-Dashboard/blob/fbb7725adc950a30d24461930402efa15635c020/docs/features/Donk-Toss-Live-PRD.md), [Revision 2](../architecture/PHASE-0.md), [R1 ownership](project-sessions.md) and the current [R2](donk-toss-scoring.md), [R3](donk-toss-operations.md) and [R4](donk-toss-live.md) implementation. The results below include the local R5 changes. No merge, deployment, hosted SQL, production change or release authorization.
 
@@ -79,7 +81,7 @@ NEXT_TELEMETRY_DISABLED=1 npm run build -- --webpack
 python3 -Bu scripts/integration/donk-toss-lifecycle.py
 ```
 
-For the [presentation](../../scripts/integration/donk-toss-preview.py) and route suites, run a keyless build on loopback port 3000 with `npm run start -- --hostname 127.0.0.1`. In a second terminal, run `python3 scripts/integration/donk-toss-preview.py` and `python3 scripts/integration/donk-toss-routes.py`. Set `CHROMIUM` to the browser executable if using a system installation. Use `EXHIBITION_URL` and `PORT` for other loopback ports. These two suites use exhibition or intercepted data. The lifecycle test starts its own server and makes real HTTP requests.
+For the [presentation](../../scripts/integration/donk-toss-preview.py) and route suites, run a keyless build on loopback port 3000 with `DONK_TOSS_PUBLIC_ENABLED=true npm run start -- --hostname 127.0.0.1` for the isolated exhibition. In a second terminal, run `python3 scripts/integration/donk-toss-preview.py` and `python3 scripts/integration/donk-toss-routes.py`. Set `CHROMIUM` to the browser executable if using a system installation. Use `EXHIBITION_URL` and `PORT` for other loopback ports. These two suites use exhibition or intercepted data. The lifecycle test starts its own server and makes real HTTP requests.
 
 ## Hosted verification handoff · all pending
 

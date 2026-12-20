@@ -23,6 +23,7 @@ const score = (state: Receipt["state"] | null) =>
   state ? { A: state.position.score.A, B: state.position.score.B } : null;
 
 function gameStatus(game: Game) {
+  if (game.review_count) return "review";
   if (game.manual) return "manual";
   if (game.winner) return "complete";
   if (game.state?.clock.paused) return "paused";
@@ -39,7 +40,7 @@ export function refereeSnapshot(s: Snapshot, court: string) {
     games.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
   if (!grant || !s.tournament?.rules) return null;
   const alias = (id: string | null) => s.players.find((p) => p.id === id)?.alias;
-  const actions = s.actions.filter((a) => a.match_id === game?.id);
+  const actions = s.actions.filter((a) => a.match_id === game?.id && a.attempt === game?.attempt);
   return {
     sessionId: s.session.id,
     title: s.session.title,
@@ -60,7 +61,7 @@ export function refereeSnapshot(s: Snapshot, court: string) {
           paperOpen: !!game.supervisor && game.supervisor !== grant.referee,
           revision: game.revision,
           state: game.state,
-          winner: alias(game.winner),
+          winner: game.review_count ? undefined : alias(game.winner),
           method: game.method,
           actions: actions.flatMap((a) =>
             a.kind === "score"
@@ -115,7 +116,7 @@ function scoreboard(s: Snapshot, window: Window) {
   const name = (id: string | null) => (id ? label.get(id) : null);
   const byId = new Map(s.matches.map((m) => [m.id, m]));
   const final = s.matches.find((m) => m.slot === 1)!;
-  const champion = final.winner;
+  const champion = final.review_count ? null : final.winner;
   const runner = champion ? (champion === final.a ? final.b : final.a) : null;
   const matches = s.matches.map((m) => {
     const turn = m.state?.position.turn;
@@ -130,8 +131,9 @@ function scoreboard(s: Snapshot, window: Window) {
       status: gameStatus(m),
       revision: m.revision,
       score: score(m.state),
-      winner: name(m.winner),
-      method: m.method,
+      winner: m.review_count ? null : name(m.winner),
+      method: m.review_count ? null : m.method,
+      reviewLive: !!(m.review_count && m.setup && !m.winner),
       updatedAt: m.updated_at,
       round: m.state?.position.round,
       phase: m.winner ? "complete" : m.state?.position.phase,
@@ -159,6 +161,7 @@ function scoreboard(s: Snapshot, window: Window) {
   const receiptIds = new Map<string, number>();
   const previous = new Map<string, Receipt["state"]>();
   const plays = s.actions
+    .filter((a) => a.attempt === byId.get(a.match_id)?.attempt)
     .map((row) => {
       const game = byId.get(row.match_id)!;
       const common = {
@@ -224,13 +227,16 @@ function scoreboard(s: Snapshot, window: Window) {
     seq: t.seq,
     asOfMs: s.nowMs,
     finalized: !!t.signed_at,
-    status: s.matches.some((m) => m.manual)
-      ? "stale"
-      : champion
-        ? "complete"
-        : s.matches.some((m) => m.setup)
-          ? "live"
-          : "ready",
+    historyVersion: s.matches.reduce((sum, m) => sum + (m.attempt ?? 0), 0),
+    status: final.review_count
+      ? "under review"
+      : s.matches.some((m) => m.manual)
+        ? "stale"
+        : champion
+          ? "complete"
+          : s.matches.some((m) => m.setup)
+            ? "live"
+            : "ready",
     courts: s.courts.map((c) => c.court).sort((a, b) => Number(a) - Number(b)),
     matches,
     champion: name(champion),

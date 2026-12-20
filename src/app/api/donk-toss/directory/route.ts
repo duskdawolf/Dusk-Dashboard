@@ -1,3 +1,4 @@
+import { publicTournamentsEnabled } from "@/lib/donk-toss/publication";
 import { createUserSupabaseClient } from "@/lib/supabase/server";
 import { failure, reply, rpc } from "@/lib/donk-toss/server";
 
@@ -17,6 +18,7 @@ export type Listing = {
 };
 
 export async function GET() {
+  if (!publicTournamentsEnabled()) return reply([]);
   try {
     const db = await createUserSupabaseClient();
     const visible = await db.from("public_project_sessions").select("id");

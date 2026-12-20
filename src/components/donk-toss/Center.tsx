@@ -17,6 +17,10 @@ import { isActive, clockText, roundName, useNow } from "./live";
 
 function describe(play: Play, game: BoardGame) {
   if (!("revision" in play)) {
+    if (play.kind === "review") return "Match under review · Play suspended";
+    if (play.kind === "uphold") return "Review closed · Original result stands";
+    if (play.kind === "correct") return "Supervisor ruling · " + game.winner + " advances";
+    if (play.kind === "replay") return "Replay ordered · Awaiting a new start";
     if (play.kind === "start") return "Match started · " + (play.opener ? game[play.opener] : "") + " opens";
     if (play.kind === "forfeit") return play.advances + " advances by forfeit";
     return play.kind === "freeze"
@@ -171,9 +175,11 @@ export function Center({
                     <span>
                       {stale || game.status === "manual"
                         ? "Score stale"
-                        : game.status === "live"
-                          ? clockText(game.clock, board.asOfMs + Math.max(0, now - at))
-                          : game.status}
+                        : game.status === "review"
+                          ? "Under review"
+                          : game.status === "live"
+                            ? clockText(game.clock, board.asOfMs + Math.max(0, now - at))
+                            : game.status}
                     </span>
                   </header>
                   {(["A", "B"] as const).map((side) => (

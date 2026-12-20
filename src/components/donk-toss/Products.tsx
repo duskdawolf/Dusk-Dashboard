@@ -124,7 +124,7 @@ export function Spectator({ id, match }: { id: string; match?: string }) {
       </div>
       {sample.value ? (
         <Timeline
-          key={id}
+          key={id + "/" + sample.value.historyVersion}
           board={sample.value}
           url={url}
           at={sample.at}

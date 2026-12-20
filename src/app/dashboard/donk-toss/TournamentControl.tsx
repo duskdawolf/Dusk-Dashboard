@@ -13,6 +13,7 @@ type Publication = {
 };
 type Catalog = {
   canSetVisibility: boolean;
+  publicEnabled: boolean;
   project: { id: string; name: string } | null;
   editions: { id: string; name: string; start_at: string }[];
 };
@@ -146,9 +147,11 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
         <div className="eyebrow">Master Control · Special Projects</div>
         <h2 className="text-3xl font-black">Furry Donk Toss Live</h2>
         <div className="mt-3 flex gap-4">
-          <a href="/donk-toss/preview" className="button-secondary">
-            Try synthetic preview
-          </a>
+          {catalog?.publicEnabled && (
+            <a href="/donk-toss/preview" className="button-secondary">
+              Try synthetic preview
+            </a>
+          )}
           <a href="/donk-toss/referee" className="button-secondary">
             Referee remote
           </a>
@@ -261,7 +264,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                 {catalog?.canSetVisibility && (
                   <button
                     className="button-secondary"
-                    disabled={!listed && !parent.project.published}
+                    disabled={!listed && (!catalog.publicEnabled || !parent.project.published)}
                     onClick={() => {
                       if (
                         !confirm(
@@ -384,6 +387,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                   </div>
                 </form>
                 <MatchDesk
+                  publicEnabled={!!catalog?.publicEnabled}
                   current={current}
                   send={send}
                   projectAction={projectAction}

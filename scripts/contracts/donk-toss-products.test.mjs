@@ -80,9 +80,26 @@ test("demo scenes exercise actual receipts, provisional scores, independent turn
 
 test("preview accepts only synthetic replay and rejects duplicate or unconfirmed terminal inputs", async () => {
   const d = fixture();
+  process.env.DONK_TOSS_PUBLIC_ENABLED = "true";
   assert.equal((await request(d)).status, 200);
   assert.equal((await request({ ...d, sessionId: "live" })).status, 409);
   assert.equal((await request({ ...d, actions: [toss("miss"), toss("miss")] })).status, 409);
   const r = await request({ ...d, actions: [toss("sitting", 1, "terminal", false)] });
   assert.equal((await r.json()).error, "Terminal confirmation required");
+  delete process.env.DONK_TOSS_PUBLIC_ENABLED;
+});
+
+test("public tournament features are closed before launch, independently of database credentials", async () => {
+  const live = await import("@/app/api/donk-toss/live/route");
+  const directory = await import("@/app/api/donk-toss/directory/route");
+  for (const flag of [undefined, "false", "1"]) {
+    if (flag === undefined) delete process.env.DONK_TOSS_PUBLIC_ENABLED;
+    else process.env.DONK_TOSS_PUBLIC_ENABLED = flag;
+    const r = await live.GET(new Request("https://example.invalid/?sessionId=arbitrary"));
+    assert.equal(r.status, 404);
+    assert.equal(r.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await (await directory.GET()).json(), []);
+    assert.equal((await request(fixture())).status, 404);
+  }
+  delete process.env.DONK_TOSS_PUBLIC_ENABLED;
 });

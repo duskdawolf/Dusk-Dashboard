@@ -129,7 +129,7 @@ function Tile({
   stale: boolean;
   final: boolean;
 }) {
-  const held = stale || game?.status === "manual";
+  const held = stale || game?.status === "manual" || game?.status === "review";
   const turn = game?.turn;
   const farewell = turn?.kind === "farewell_pending";
   const overtime = game?.phase === "overtime";
@@ -191,7 +191,7 @@ function Tile({
           <div className="dt-line">
             {held ? (
               <b>
-                <TriangleAlert /> Score stale
+                <TriangleAlert /> {game.status === "review" ? "Under review" : "Score stale"}
               </b>
             ) : farewell ? (
               <b>
@@ -279,7 +279,7 @@ export function Arena({
         )}
         <div className="dt-centerline">
           {!preview && board.title + " · "}
-          {subtitle}
+          {board.status === "under review" ? "Under review" : subtitle}
         </div>
         <div className="dt-air">
           {stale ? (
@@ -307,7 +307,7 @@ export function Arena({
         >
           {courts.map((court) => {
             const current = active.find((m) => m.court === court);
-            const event = events[court];
+            const event = current?.status === "review" ? undefined : events[court];
             const held =
               event?.winner && !board.matches.some((m) => m.court === court && m.status === "assigned")
                 ? board.matches.find((m) => m.id === event.matchId && m.winner)

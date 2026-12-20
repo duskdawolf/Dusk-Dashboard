@@ -25,9 +25,13 @@ Operator __________________  Lead referee __________________  Paper supervisor _
 - [ ] Run the full S01–S42 scoring set with officials. For V1, resolve Leaner, failed and successful Knock-Out, final hex and retained style. Include both Farewell sequences, Sitting during Farewell, and a threshold-crossing skunk.
 - [ ] For V2, run the actual match clock, official pause and resume, expiry mid-round and mid-Farewell, tied overtime, tied cancellation and a sudden-death finish. Compare display and desk time.
 - [ ] Cut connectivity before acknowledgement and during Farewell. Read back the revision. Reload, retry the same action and prove exactly one receipt and one advancement. Replace a device and verify the former official loses access.
-- [ ] Correct a terminal ruling before the next match. Attempt a correction after downstream play starts. Verify rejection and manually place the affected live court on hold. Escalate any unresolved discrepancy.
+- [ ] Correct a terminal ruling before the next match. Attempt a correction after downstream play starts. Verify rejection. Have the operator open a supervised review. Confirm affected clocks pause, remotes lock and unrelated courts continue.
 - [ ] Rehearse paper fallback, numbered sheets, a second official, comparison with receipts, supervised entry and explicit restoration. Include a case where elapsed time prevents digital reconciliation. Finish on paper in that case.
 - [ ] For V3, confirm consent and audience for each session. Check an approved restricted projector with a signed-out phone probing direct bracket, match and play URLs. Withdraw permission, blank the projector and verify loss of access.
+
+- [ ] Confirm review reasons stay private. Reload while held. Test an unauthorized decision, two overlapping holds and a stale submission. Close only one hold and confirm the shared final is still blocked.
+- [ ] Rehearse uphold with explicit resume, correction with downstream reconciliation and a supervised replay. Confirm the impact preview, recorded decision, retained originals, fresh court authority and sign-off lock.
+- [ ] Simulate outage during review. Match the paper sheet to the last accepted revision. Confirm deployment with public release locked allows the authorized operator but excludes anonymous preview, discovery and live feeds.
 
 ## Complete both rehearsals
 
@@ -39,4 +43,4 @@ Failure / ticket __________________  Evidence location __________________  Retes
 
 Lead referee __________________  Operator __________________  Owner decision __________________
 
-Any unresolved score, privacy, duplicate or recovery failure keeps electronic operation on hold. See the [release decision](donk-toss-release.md) and [runbook](donk-toss-operator.md).
+Any unresolved score, privacy, duplicate or recovery failure keeps electronic operation on hold. See the [release decision](donk-toss-deployment.md) and [runbook](donk-toss-operator.md).

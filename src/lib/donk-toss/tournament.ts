@@ -46,11 +46,22 @@ const preview = z.strictObject({
   replace: z.boolean(),
 });
 
+const review = {
+  matchId: id,
+  slots: z.array(z.int().min(1).max(127)).min(1).max(7),
+  reason,
+  confirmed: z.literal(true),
+};
+const decision = { ...review, reviewId: id };
 export const management = z.strictObject({
   sessionId: id,
   seq: z.int().nonnegative(),
   command: z.discriminatedUnion("kind", [
     preview,
+    z.strictObject({ kind: z.literal("review"), ...review }),
+    z.strictObject({ kind: z.literal("uphold"), ...decision }),
+    z.strictObject({ kind: z.literal("correct"), ...decision, winner: id }),
+    z.strictObject({ kind: z.literal("replay"), ...decision }),
     z.strictObject({ kind: z.literal("initialize"), token: id }),
     z.strictObject({ kind: z.literal("discard") }),
     z.strictObject({
@@ -84,12 +95,27 @@ export type Game = {
   revision: number;
   winner: string | null;
   method: string | null;
+  attempt?: number;
+  review_count?: number;
+  review?: { id: string; reason: string; actor: string; opened: string } | null;
   manual: boolean;
   supervisor: string | null;
   updated_at: string;
 };
-type Entry = { match_id: string; seq: number; recorded_at: string } & (
-  | { kind: "start" | "forfeit" | "freeze" | "reconcile" | "restore"; receipt: { winner?: string } }
+type Entry = { attempt?: number; match_id: string; seq: number; recorded_at: string } & (
+  | {
+      kind:
+        | "review"
+        | "uphold"
+        | "correct"
+        | "replay"
+        | "start"
+        | "forfeit"
+        | "freeze"
+        | "reconcile"
+        | "restore";
+      receipt: { winner?: string };
+    }
   | { kind: "score"; receipt: Receipt & { paper?: string } }
 );
 export type Snapshot = {
@@ -161,7 +187,7 @@ export function createDraw(sessionId: string, input: Preview) {
 export function recover(snapshot: Snapshot, game: Game) {
   if (!game.setup || !game.state) throw new Conflict("Match has not started.");
   const actions = snapshot.actions.flatMap((a) =>
-    a.match_id === game.id && a.kind === "score" ? [a.receipt] : [],
+    a.match_id === game.id && a.attempt === game.attempt && a.kind === "score" ? [a.receipt] : [],
   );
   const match = replay(game.setup, actions);
   const winner = match.state.position.result?.winner;
@@ -236,6 +262,19 @@ export function prepareScore(snapshot: Snapshot, actor: string, input: z.infer<t
   if (!game || game.court !== request.court || grant?.assignment !== assignment || grant.referee !== actor) {
     throw new Conflict("Refresh court assignment.");
   }
+  if (game.review_count || game.method === "ruling") throw new Conflict("Result under supervisor control.");
+  if (
+    game.attempt &&
+    snapshot.actions.some(
+      (a) =>
+        a.match_id === game.id &&
+        a.kind === "score" &&
+        a.attempt !== game.attempt &&
+        a.receipt.request.id === request.id,
+    )
+  ) {
+    throw new Conflict("Request belongs to a superseded attempt.");
+  }
   const parent = snapshot.matches.find((g) => g.slot === Math.floor(game.slot / 2));
   const evidence = {
     actorId: actor,
@@ -252,4 +291,44 @@ export function prepareScore(snapshot: Snapshot, actor: string, input: z.infer<t
     p_receipt: receipt,
     p_paper: paper ?? null,
   };
+}
+
+// Only the review RPC grants this operator clock authority. It cannot use a
+// supervisor receipt for a throw, undo or resume. No referee identity is borrowed.
+export function prepareReview(
+  s: Snapshot,
+  actor: string,
+  command: Extract<Management["command"], { slots: number[] }>,
+) {
+  if (s.tournament?.signed_at || !s.tournament?.rules) throw new Conflict("Results are locked.");
+  const root = s.matches.find((m) => m.id === command.matchId);
+  const slots: number[] = [];
+  for (let i = root?.slot ?? 0; i; i = Math.floor(i / 2)) slots.push(i);
+  if (!root || !isDeepStrictEqual(slots, command.slots)) throw new Conflict("Refresh the impact preview.");
+  verifyResults(s);
+  if (command.kind !== "review") {
+    if (command.reviewId !== root.review?.id) throw new Conflict("Refresh this review.");
+    return command;
+  }
+  const pauses: Record<string, Receipt & { supervised: true }> = {};
+  for (const m of s.matches) {
+    if (!slots.includes(m.slot) || !m.setup || m.winner || m.state?.clock.paused) continue;
+    const { receipt } = applyAction(
+      recover(s, m),
+      {
+        id: randomUUID(),
+        court: m.setup.court,
+        sessionId: s.session.id,
+        matchId: m.id,
+        expectedRevision: m.revision,
+        refereeId: actor,
+        rulesVersion: s.tournament.rules.version,
+        rulesHash: s.tournament.rules.hash,
+        command: { kind: "pause", reason: "Supervisor review" },
+      },
+      { actorId: actor, assignedRefereeId: actor, atMs: s.nowMs, downstreamStarted: false },
+    );
+    pauses[m.id] = { ...receipt, supervised: true };
+  }
+  return { ...command, pauses };
 }

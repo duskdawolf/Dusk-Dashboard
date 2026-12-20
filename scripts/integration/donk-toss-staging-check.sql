@@ -1,4 +1,4 @@
--- Read-only preflight for an isolated staging project after R1, R3 and R4.
+-- Read-only preflight for an isolated staging project after R1, R3, R4 and R5.1.
 -- Run as its database administrator. Investigate every false result or error.
 -- No row content, credentials or live configuration is returned or changed.
 begin read only;
@@ -11,7 +11,7 @@ with required_table(name) as (
          ('public.project_deployments'), ('public.sessions'), ('public.session_referees')
 ), required_rpc(name) as (
   values ('donk_list'), ('donk_snapshot'), ('donk_preview'), ('donk_manage'),
-         ('donk_accept'), ('donk_directory'), ('donk_display')
+         ('donk_accept'), ('donk_directory'), ('donk_display'), ('donk_review')
 ), checks(label, ok) as (
   select 'RLS on ' || name, coalesce(c.relrowsecurity, false)
     from required_table left join pg_class c on c.oid=to_regclass(name)
@@ -41,6 +41,18 @@ with required_table(name) as (
   select 'append-only service journal',
     has_table_privilege('service_role','toss.actions','insert') and
     not has_table_privilege('service_role','toss.actions','delete,update,truncate')
+  union all
+  select 'R3 reviewed unplayed draw replacement available',
+    position('delete from toss.matches where session_id=sid' in prosrc)>0
+    from pg_proc where oid='toss.initialize(uuid,jsonb)'::regprocedure
+  union all
+  select 'review decisions and attempt-scoped revisions enabled',
+    to_regclass('toss.match_revision') is null and
+    exists(select from pg_index where indexrelid='toss.attempt_revision'::regclass and indisvalid and indisunique)
+    and not exists(select from pg_constraint where conrelid in ('toss.matches'::regclass,'toss.actions'::regclass)
+      and conname in ('matches_method_check','actions_kind_check'))
+    and (select count(*) from pg_constraint where conrelid in ('toss.matches'::regclass,'toss.actions'::regclass)
+      and conname in ('match_methods','journal_kinds') and convalidated)=2
   union all
   select 'limited views and anonymous denials',
     has_table_privilege('anon','public.public_project_sessions','select') and

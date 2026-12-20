@@ -1,22 +1,26 @@
 "use client";
 
+import { MatchReview } from "./MatchReview";
 import type { Workspace } from "./TournamentControl";
 
 type Props = {
   current: Workspace;
+  publicEnabled: boolean;
   courtAction: (body: object) => void;
   send: (command: object) => void;
   projectAction: (command: object) => void;
 };
 
-export function MatchDesk({ current, send, projectAction, courtAction }: Props) {
+export function MatchDesk({ publicEnabled, current, send, projectAction, courtAction }: Props) {
   const { session, courts, matches, players } = current;
   const t = current.tournament!;
   const name = (id: string | null) => players.find((p) => p.id === id)?.alias ?? "TBD";
   const available = courts.filter(
     (c) => !matches.some((m) => m.court === c.court && (!m.winner || m.manual)),
   );
-  const ready = matches.filter((m) => m.a && m.b && !m.winner && !m.court).sort((a, b) => b.slot - a.slot);
+  const ready = matches
+    .filter((m) => m.a && m.b && !m.winner && !m.court && !m.review_count)
+    .sort((a, b) => b.slot - a.slot);
   const assignments = available
     .slice(0, ready.length)
     .map(({ court }, i) => ({ court, matchId: ready[i].id }));
@@ -29,6 +33,7 @@ export function MatchDesk({ current, send, projectAction, courtAction }: Props) 
         <div className="eyebrow">
           {locked ? "Signed results" : "Tournament control"} · Update {t.seq}
         </div>
+        {!publicEnabled && <p className="text-amber-200">Private operations · Public coverage locked</p>}
         <h2 className="text-2xl font-black">{session.title}</h2>
         <p>
           {players.length} competitors · {session.audience} · Schedule {session.visibility} · Broadcast{" "}
@@ -41,7 +46,7 @@ export function MatchDesk({ current, send, projectAction, courtAction }: Props) 
         <div className="flex flex-wrap gap-2">
           <button
             className="button-secondary"
-            disabled={!published && session.audience !== "all"}
+            disabled={!published && (!publicEnabled || session.audience !== "all")}
             onClick={() => {
               if (!confirm("Change publication of this session schedule?")) return;
               const { title, starts_at, ends_at, room, audience } = session;
@@ -64,7 +69,7 @@ export function MatchDesk({ current, send, projectAction, courtAction }: Props) 
           </button>
           <button
             className="button-secondary"
-            disabled={!t.broadcast && (!published || session.audience !== "all")}
+            disabled={!t.broadcast && (!publicEnabled || !published || session.audience !== "all")}
             onClick={() => {
               if (t.broadcast || confirm("Authorize eligible public coverage for this tournament?"))
                 send({ kind: "broadcast", enabled: !t.broadcast });
@@ -76,7 +81,7 @@ export function MatchDesk({ current, send, projectAction, courtAction }: Props) 
                 ? "Release signed results"
                 : "Authorize provisional coverage"}
           </button>
-          {final?.winner && !locked && (
+          {final?.winner && !final.review_count && !locked && (
             <button
               className="button-primary"
               onClick={() => {
@@ -88,7 +93,9 @@ export function MatchDesk({ current, send, projectAction, courtAction }: Props) 
             </button>
           )}
         </div>
-        {final?.winner && <p className="text-xl font-bold text-dusk-aqua">Champion · {name(final.winner)}</p>}
+        {final?.winner && !final.review_count && (
+          <p className="text-xl font-bold text-dusk-aqua">Champion · {name(final.winner)}</p>
+        )}
       </div>
       <section className="grid gap-3 sm:grid-cols-2">
         {courts.map(({ court, referee }) => {
@@ -200,106 +207,116 @@ export function MatchDesk({ current, send, projectAction, courtAction }: Props) 
                     {m.revision}
                   </p>
                 )}
-                {!locked && !m.winner && m.a && m.b && !m.setup && (
-                  <div className="flex flex-wrap gap-2">
-                    <label className="form-label">
-                      Assign court
-                      <select
-                        className="form-input"
-                        value={m.court ?? ""}
-                        onChange={(e) =>
-                          send({ kind: "assign", assignments: [{ matchId, court: e.target.value || null }] })
-                        }
-                      >
-                        <option value="">Waiting</option>
-                        {courts
-                          .filter((c) => c.court === m.court || available.includes(c))
-                          .map((c) => (
-                            <option key={c.court}>{c.court}</option>
+                {!locked && <MatchReview key={m.review?.id ?? m.id} current={current} game={m} send={send} />}
+                {!m.review_count && (
+                  <>
+                    {!locked && !m.winner && m.a && m.b && !m.setup && (
+                      <div className="flex flex-wrap gap-2">
+                        <label className="form-label">
+                          Assign court
+                          <select
+                            className="form-input"
+                            value={m.court ?? ""}
+                            onChange={(e) =>
+                              send({
+                                kind: "assign",
+                                assignments: [{ matchId, court: e.target.value || null }],
+                              })
+                            }
+                          >
+                            <option value="">Waiting</option>
+                            {courts
+                              .filter((c) => c.court === m.court || available.includes(c))
+                              .map((c) => (
+                                <option key={c.court}>{c.court}</option>
+                              ))}
+                          </select>
+                        </label>
+                        {official &&
+                          (["A", "B"] as const).map((side) => (
+                            <button
+                              key={side}
+                              className="button-primary self-end"
+                              onClick={() => {
+                                if (confirm("Start match " + m.slot + " on court " + m.court + "?"))
+                                  send({ kind: "start", matchId, opener: side });
+                              }}
+                            >
+                              Start · {name(side === "A" ? m.a : m.b)} opens
+                            </button>
                           ))}
-                      </select>
-                    </label>
-                    {official &&
-                      (["A", "B"] as const).map((side) => (
-                        <button
-                          key={side}
-                          className="button-primary self-end"
-                          onClick={() => {
-                            if (confirm("Start match " + m.slot + " on court " + m.court + "?"))
-                              send({ kind: "start", matchId, opener: side });
-                          }}
-                        >
-                          Start · {name(side === "A" ? m.a : m.b)} opens
-                        </button>
-                      ))}
-                  </div>
-                )}
-                {control && (
-                  <div className="flex flex-wrap gap-2">
-                    {!m.winner && (
-                      <button
-                        className="button-secondary"
-                        onClick={() => adjudicate(m.state?.clock.paused ? "resume" : "pause")}
-                      >
-                        {m.state?.clock.paused ? "Resume clock" : "Pause clock"}
-                      </button>
+                      </div>
                     )}
-                    {control.undo && (
-                      <button className="button-secondary" onClick={() => adjudicate("undo")}>
-                        Undo last toss
-                      </button>
+                    {control && (
+                      <div className="flex flex-wrap gap-2">
+                        {!m.winner && (
+                          <button
+                            className="button-secondary"
+                            onClick={() => adjudicate(m.state?.clock.paused ? "resume" : "pause")}
+                          >
+                            {m.state?.clock.paused ? "Resume clock" : "Pause clock"}
+                          </button>
+                        )}
+                        {control.undo && (
+                          <button className="button-secondary" onClick={() => adjudicate("undo")}>
+                            Undo last toss
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
-                {m.manual && !m.supervisor && (
-                  <button
-                    className="button-secondary"
-                    onClick={() => {
-                      const reason = prompt(
-                        "Verify numbered sheets against the last acknowledged score. Enter sheet reference for a separate referee.",
-                      );
-                      if (reason) send({ kind: "reconcile", matchId, reason });
-                    }}
-                  >
-                    Authorize supervised entry
-                  </button>
-                )}
-                {m.manual && m.supervisor && <p>Supervised entry open for a separate assigned referee.</p>}
-                {m.setup && (!m.winner || m.manual) && !locked && (
-                  <button
-                    className="button-secondary"
-                    onClick={() => {
-                      const reason = prompt(
-                        m.manual
-                          ? "Confirm both officials reconciled the numbered sheets and receipts. Enter reference."
-                          : "Reason for freezing this court",
-                      );
-                      if (reason) send({ kind: m.manual ? "restore" : "freeze", matchId, reason });
-                    }}
-                  >
-                    {m.manual ? "Verify replay and restore" : "Freeze for paper review"}
-                  </button>
-                )}
-                {!locked && !m.winner && !m.manual && m.a && m.b && (
-                  <details>
-                    <summary>Record a forfeit</summary>
-                    {[m.a, m.b].map((winner) => (
+                    {m.manual && !m.supervisor && (
                       <button
-                        key={winner}
                         className="button-secondary"
                         onClick={() => {
                           const reason = prompt(
-                            "Confirm advancement of " +
-                              name(winner) +
-                              ". Enter the reason for the opponent’s forfeit.",
+                            "Verify numbered sheets against the last acknowledged score. Enter sheet reference for a separate referee.",
                           );
-                          if (reason) send({ kind: "forfeit", matchId, winner, reason });
+                          if (reason) send({ kind: "reconcile", matchId, reason });
                         }}
                       >
-                        Advance {name(winner)}
+                        Authorize supervised entry
                       </button>
-                    ))}
-                  </details>
+                    )}
+                    {m.manual && m.supervisor && (
+                      <p>Supervised entry open for a separate assigned referee.</p>
+                    )}
+                    {m.setup && (!m.winner || m.manual) && !locked && (
+                      <button
+                        className="button-secondary"
+                        onClick={() => {
+                          const reason = prompt(
+                            m.manual
+                              ? "Confirm both officials reconciled the numbered sheets and receipts. Enter reference."
+                              : "Reason for freezing this court",
+                          );
+                          if (reason) send({ kind: m.manual ? "restore" : "freeze", matchId, reason });
+                        }}
+                      >
+                        {m.manual ? "Verify replay and restore" : "Freeze for paper review"}
+                      </button>
+                    )}
+                    {!locked && !m.winner && !m.manual && m.a && m.b && (
+                      <details>
+                        <summary>Record a forfeit</summary>
+                        {[m.a, m.b].map((winner) => (
+                          <button
+                            key={winner}
+                            className="button-secondary"
+                            onClick={() => {
+                              const reason = prompt(
+                                "Confirm advancement of " +
+                                  name(winner) +
+                                  ". Enter the reason for the opponent’s forfeit.",
+                              );
+                              if (reason) send({ kind: "forfeit", matchId, winner, reason });
+                            }}
+                          >
+                            Advance {name(winner)}
+                          </button>
+                        ))}
+                      </details>
+                    )}
+                  </>
                 )}
               </article>
             );

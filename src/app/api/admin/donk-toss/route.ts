@@ -1,8 +1,9 @@
+import { publicTournamentsEnabled } from "@/lib/donk-toss/publication";
 import { z } from "zod";
 import { getDashboardUser } from "@/lib/auth";
 import { createUserSupabaseClient } from "@/lib/supabase/server";
 import { canManage, denied, failure, reply, rpc, snapshot } from "@/lib/donk-toss/server";
-import { createDraw, management, prepareManagement } from "@/lib/donk-toss/tournament";
+import { createDraw, management, prepareManagement, prepareReview } from "@/lib/donk-toss/tournament";
 
 const query = z.union([
   z.strictObject({ linkId: z.uuid() }),
@@ -27,10 +28,18 @@ export async function GET(request: Request) {
       // An operator gets scoring controls only on courts they currently officiate.
       const controls = s.matches.flatMap((m) => {
         const grant = s.courts.find((c) => c.court === m.court && c.referee === user.id);
-        if (!grant || !m.setup || m.manual || m.method === "forfeit" || s.tournament?.signed_at) return [];
+        if (
+          !grant ||
+          m.review_count ||
+          !m.setup ||
+          m.manual ||
+          m.method === "forfeit" ||
+          s.tournament?.signed_at
+        )
+          return [];
         const active: string[] = [];
         for (const entry of actions) {
-          if (entry.match_id !== m.id || entry.kind !== "score") continue;
+          if (entry.match_id !== m.id || entry.attempt !== m.attempt || entry.kind !== "score") continue;
           const { id, command } = entry.receipt.request;
           if (command.kind === "undo") active.pop();
           if (command.kind === "toss") active.push(id);
@@ -52,7 +61,12 @@ export async function GET(request: Request) {
         .limit(100),
     ]);
     if (project.error || editions.error) throw project.error || editions.error;
-    return reply({ project: project.data, editions: editions.data, canSetVisibility: user.role === "admin" });
+    return reply({
+      project: project.data,
+      editions: editions.data,
+      canSetVisibility: user.role === "admin",
+      publicEnabled: publicTournamentsEnabled(),
+    });
   } catch (error) {
     return failure(error);
   }
@@ -64,6 +78,8 @@ export async function POST(request: Request) {
     if (!user) return denied();
     const input = management.parse(await request.json());
     const { command, sessionId, seq } = input;
+    if (command.kind === "broadcast" && command.enabled && !publicTournamentsEnabled())
+      return reply({ error: "Public tournament coverage is locked." }, 403);
     const args = { p_actor: user.id, p_session: sessionId, p_seq: seq };
     if (command.kind === "preview") {
       if (!(await canManage("project_deployments", command.link))) return denied();
@@ -73,6 +89,10 @@ export async function POST(request: Request) {
     if (!(await canManage("sessions", sessionId))) return denied();
     const s = await snapshot(sessionId, user.id, "operator");
     if (!s?.tournament) return denied();
+    if ("slots" in command) {
+      const review = prepareReview(s, user.id, command);
+      return reply({ seq: await rpc("donk_review", { ...args, p_command: review }) });
+    }
     return reply({ seq: await rpc("donk_manage", { ...args, p_command: prepareManagement(s, input) }) });
   } catch (error) {
     return failure(error);

@@ -23,8 +23,8 @@ def button(page, text):
 def run(sql, users):
     checks = sql(Path(__file__).with_name("donk-toss-staging-check.sql").read_text()).splitlines()
     failed = [row for row in checks if not row.endswith("|t")]
-    assert len(checks) == 29 and not failed, (len(checks), failed)
-    print("29 role and schema checks passed in the local fixture")
+    assert len(checks) == 32 and not failed, (len(checks), failed)
+    print("32 role and schema checks passed in the local fixture")
     ane = sql("select id from convention_editions where name like 'Anthro%' limit 1")
     other = sql("select id from convention_editions where name like 'Test%' and edition_year=2027 limit 1")
     assert ane and other and ane != other
@@ -406,8 +406,37 @@ def run(sql, users):
                 press_refresh.click()
             expect(press_refresh).to_be_enabled()
 
+        def adjudicate(slot, decision=None):
+            panel = admin.locator(f'details[aria-label="Match review {slot}"]')
+            if decision:
+                panel.get_by_label("Supervisor decision").select_option(decision)
+            else:
+                panel.locator("summary").click()
+            panel.locator("textarea").fill("PRIVATE umpire evidence")
+            button(panel, "Preview impact").click()
+            expect(panel.locator("li").last).to_contain_text("#1 ")
+            press(button(panel, "Confirm decision" if decision else "Confirm review hold"))
+
         refresh()
         wave(2)
+        # Slot 3 is assigned first. Disputing its feeder pauses only Court 1.
+        adjudicate(6)
+        expect(refs[0].locator(".dt-feedback")).to_contain_text("Under review", timeout=8000)
+        expect(venue.locator('[data-court="1"]')).to_contain_text("Under review", timeout=8000)
+        expect(public.locator(".dt-status").first).to_contain_text("under review", timeout=9000)
+        expect(button(refs[1], "Miss")).to_be_enabled()
+        for path, reader in [
+            (live, public),
+            (scoped, venue),
+            (court + "?sessionId=" + sid + "&court=1", refs[0]),
+        ]:
+            assert "PRIVATE umpire evidence" not in json.dumps(api(path, reader))
+        admin.reload()
+        adjudicate(6, "uphold")
+        click(refs[0], "Resume")
+        refs[0].locator(".dt-confirm input").fill("Review settled")
+        point(refs[0], "Confirm resume")
+        print("Supervised hold, anonymous and venue safety, operator recovery and explicit resume passed")
         for i in range(2):
             expect(button(refs[i], "Miss")).to_be_enabled(timeout=7000)
             sitting(refs[i])
@@ -418,6 +447,19 @@ def run(sql, users):
         sitting(refs[0])
         expect(venue.locator(".champion")).to_be_visible(timeout=6500)
         refresh()
+        # Supersede the already completed final after explicitly reviewing a semifinal.
+        adjudicate(2)
+        adjudicate(2, "correct")
+        assert not api(live, public)["champion"]
+        wave(1)
+        adjudicate(1)
+        adjudicate(1, "replay")
+        wave(1)
+        display("championship")
+        expect(button(refs[0], "Miss")).to_be_enabled(timeout=8000)
+        sitting(refs[0])
+        refresh()
+        print("Confirmed correction, downstream replay and second final passed")
         press(button(admin, "Sign reviewed bracket"))
         api(live, public, status=404)
         press(button(admin, "Release signed results"))

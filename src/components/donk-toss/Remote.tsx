@@ -112,8 +112,10 @@ export function Remote({ data, at, stale, preview, send }: Props) {
     stale,
   );
   const due = time === "0:00" && position?.phase === "regulation" && !state?.clock.expired;
+  const reviewing = game?.status === "review";
   const held = game?.status === "manual";
   const blocked =
+    reviewing ||
     busy ||
     stale ||
     !!pending ||
@@ -128,6 +130,7 @@ export function Remote({ data, at, stale, preview, send }: Props) {
     .find((a) => a.kind === "toss" && !undone.has(a.id));
   async function submit(item: Submission) {
     if (
+      reviewing ||
       lock.current ||
       stale ||
       item.assignment !== assignment ||
@@ -260,9 +263,11 @@ export function Remote({ data, at, stale, preview, send }: Props) {
       <div aria-live="polite" className="dt-feedback">
         {stale
           ? "Score stale · Inputs locked"
-          : busy
-            ? "Waiting for acknowledgement…"
-            : message || data.title}
+          : reviewing
+            ? "Under review · Stop play"
+            : busy
+              ? "Waiting for acknowledgement…"
+              : message || data.title}
       </div>
       {pending && !busy && (
         <section className="dt-confirm">
@@ -275,7 +280,7 @@ export function Remote({ data, at, stale, preview, send }: Props) {
           </b>
           <p>Reconcile with the last acknowledged score. Never re-enter an uncertain throw.</p>
           {canRetry && (
-            <button disabled={stale} onClick={() => submit(pending)}>
+            <button disabled={stale || reviewing} onClick={() => submit(pending)}>
               Retry same action
             </button>
           )}
@@ -304,7 +309,7 @@ export function Remote({ data, at, stale, preview, send }: Props) {
             · This ruling advances the winner.
           </p>
           <button
-            disabled={stale || busy}
+            disabled={stale || busy || reviewing}
             onClick={() =>
               submit({ ...confirm, command: { ...confirm.command, confirmed: true } as Command })
             }
