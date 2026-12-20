@@ -1,3 +1,4 @@
+import { visibleAppearances } from "@/lib/next-stop/appearances";
 import { createAlpha7SupabaseAdmin } from "@/lib/alpha7/supabase-admin";
 
 export type WhereToFindDuskItem = {
@@ -10,6 +11,7 @@ export type WhereToFindDuskItem = {
   role: string | null;
   suiting: string | null;
   featureOnNextStop: boolean;
+  showInFindDusk: boolean;
   line: string;
 };
 
@@ -29,6 +31,7 @@ function suitLabel(mode: string) {
 }
 
 function roleLabel(status: string) {
+  if (status === "maybe") return "Maybe";
   if (status === "hosting") return "Hosting";
   if (status === "performing") return "Performing";
   return null;
@@ -54,32 +57,26 @@ function splitManual(value?: string | null) {
 
 export async function buildWhereToFindDusk(
   eventId: string,
+  audience: "public" | "operator" = "public",
 ): Promise<WhereToFindDusk> {
   const supabase = createAlpha7SupabaseAdmin();
 
-  const [{ data: event, error: eventError }, { data: rows, error: rowsError }] =
-    await Promise.all([
-      supabase
-        .from("events")
-        .select("id,suiting_mode,find_me_notes")
-        .eq("id", eventId)
-        .single(),
-      supabase
-        .from("deployment_sub_events")
-        .select("*")
-        .eq("event_id", eventId)
-        .neq("attendance_status", "not_going")
-        .order("next_stop_priority", { ascending: false })
-        .order("starts_at", { ascending: true }),
-    ]);
-
+  let query = supabase.from("events")
+    .select("id,suiting_mode,find_me_notes").eq("id", eventId);
+  if (audience === "public") query = query.eq("published", true);
+  const { data: event, error: eventError } = await query.maybeSingle();
   if (eventError) throw eventError;
+  if (!event) throw new Error("FORBIDDEN");
+
+  const { data: rows, error: rowsError } = await supabase
+    .from("deployment_sub_events")
+    .select("id,title,starts_at,location,room,suiting_mode,attendance_status,show_in_find_dusk,feature_on_next_stop")
+    .eq("event_id", eventId);
   if (rowsError) throw rowsError;
 
   const deploymentSuiting = String(event.suiting_mode ?? "not_suiting");
 
-  const scheduleItems: WhereToFindDuskItem[] = (rows ?? [])
-    .filter((row) => row.show_in_find_dusk || row.feature_on_next_stop)
+  const scheduleItems: WhereToFindDuskItem[] = visibleAppearances(rows ?? [])
     .map((row) => {
       const effectiveSuit =
         row.suiting_mode === "inherit"
@@ -107,32 +104,22 @@ export async function buildWhereToFindDusk(
         location,
         role,
         suiting: suitLabel(effectiveSuit),
-        featureOnNextStop: Boolean(row.feature_on_next_stop),
+        featureOnNextStop: row.feature_on_next_stop === true,
+        showInFindDusk: row.show_in_find_dusk === true,
         line,
       };
     });
 
   const manualLines = splitManual(event.find_me_notes);
 
-  const publicSchedule = scheduleItems.filter((item) =>
-    (rows ?? []).some(
-      (row) => row.id === item.id && row.show_in_find_dusk,
-    ),
-  );
-
-  const nextStopSchedule = scheduleItems.filter(
-    (item) => item.featureOnNextStop,
-  );
-
   const publicLines = [
-    ...publicSchedule.map((item) => item.line),
+    ...scheduleItems.filter(item => item.showInFindDusk).map(item => item.line),
     ...manualLines,
   ];
 
+  // Both opt-ins establish eligibility. Neither can outrank attendance.
   const nextStopLines = [
-    ...(nextStopSchedule.length
-      ? nextStopSchedule.map((item) => item.line)
-      : publicSchedule.map((item) => item.line)),
+    ...scheduleItems.map(item => item.line),
     ...manualLines,
   ].slice(0, 5);
 

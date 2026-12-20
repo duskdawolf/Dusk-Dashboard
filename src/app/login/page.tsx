@@ -9,7 +9,7 @@ export const metadata = { title: "Dusk Dashboard Login" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ setup?: string; unauthorized?: string; recoveryError?: string }>;
+  searchParams: Promise<{ setup?: string; unauthorized?: string; recoveryError?: string; next?: string }>;
 }) {
   const params = await searchParams;
   const publicReady = supabasePublicConfigured();
@@ -18,9 +18,11 @@ export default async function LoginPage({
   return (
     <main className="mx-auto w-[min(760px,calc(100%-32px))] py-16">
       <div className="eyebrow">Restricted corporate infrastructure</div>
-      <h1 className="text-5xl font-black tracking-[-.05em]">Dusk Dashboard</h1>
+      <h1 className="text-5xl font-black tracking-[-.05em]">{params.next === "/donk-toss/referee" ? "Referee sign-in" : "Dusk Dashboard"}</h1>
       <p className="mt-4 text-slate-400">
-        Authorized wolves only. Sign in with your approved dashboard email.
+        {params.next === "/donk-toss/referee"
+          ? "Sign in with the account assigned to your court."
+          : "Authorized wolves only. Sign in with your approved dashboard email."}
       </p>
 
       {params.setup || !publicReady || !adminReady ? (
@@ -49,7 +51,7 @@ export default async function LoginPage({
       ) : null}
 
       <div className="mt-8">
-        {publicReady ? <LoginForm /> : (
+        {publicReady ? <LoginForm referee={params.next === "/donk-toss/referee"} /> : (
           <div className="panel text-slate-400">
             Supabase browser credentials are not available yet.
           </div>

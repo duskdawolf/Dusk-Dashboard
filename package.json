@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --test --test-isolation=none scripts/contracts/*.test.mjs",
+    "test:database": "node --test --test-isolation=none scripts/integration/project-sessions.test.mjs && node --test --test-isolation=none scripts/integration/tournaments.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

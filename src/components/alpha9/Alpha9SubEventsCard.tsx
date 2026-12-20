@@ -69,7 +69,6 @@ function Editor(props: {
         show_in_find_dusk: data.get("show_in_find_dusk") === "on",
         feature_on_next_stop:
           data.get("feature_on_next_stop") === "on",
-        next_stop_priority: Number(data.get("next_stop_priority") ?? 0),
         reminder_enabled: data.get("reminder_enabled") === "on",
         reminder_minutes_before: Number(
           data.get("reminder_minutes_before") ?? 30,
@@ -195,7 +194,7 @@ function Editor(props: {
           </label>
           <label className="flex items-center gap-3">
             <input name="feature_on_next_stop" type="checkbox" defaultChecked={Boolean(record.feature_on_next_stop)} />
-            Feature on Next Stop card
+            Include on Next Stop card
           </label>
           <label className="flex items-center gap-3">
             <input name="reminder_enabled" type="checkbox" defaultChecked={record.id ? Boolean(record.reminder_enabled) : true} />
@@ -213,10 +212,6 @@ function Editor(props: {
               <option value="60">1 hour before</option>
               <option value="120">2 hours before</option>
             </select>
-          </label>
-          <label className="grid gap-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500">Next Stop priority</span>
-            <input name="next_stop_priority" type="number" defaultValue={record.next_stop_priority ?? 0} className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white" />
           </label>
         </div>
 

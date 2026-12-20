@@ -30,7 +30,7 @@ export async function generateNextStopCopy(
   route: RouteContext,
 ): Promise<NextStopCopy> {
   const client = nextStopOpenAI();
-  const whereToFind = await buildWhereToFindDusk(route.current.id);
+  const whereToFind = await buildWhereToFindDusk(route.current.id, "operator");
   const findMeItems = whereToFind.nextStopLines;
 
   const response = await client.responses.create({

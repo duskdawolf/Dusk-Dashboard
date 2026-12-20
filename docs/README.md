@@ -12,11 +12,26 @@
 | Authorization, public/private data and credentials | [Security](security.md) |
 | Version sources and release checks | [Releases](releases.md) |
 
+## Architecture reviews
+
+Phase 0, revision 2 · Clean operational schema and selective retention — [Markdown report](architecture/PHASE-0.md) · [HTML report](architecture/PHASE-0.html)
+
+This public edition records the Alpha v31.2 baseline and proposed roadmap. Download the HTML file to view the interactive contents and rendered diagrams offline.
+
 ## Current features
 
 | Topic | Document |
 | --- | --- |
 | Official Series/Edition directory, review and refresh | [Convention Directory](features/convention-directory.md) |
+| Permanent projects, edition links, sessions and scoped referees | [Project operations](features/project-sessions.md) |
+| Furry Donk Toss Live rules, replay and R2 verification | [Scoring engine](features/donk-toss-scoring.md) |
+| Master Control, independent tournaments, receipts, safe feeds and R3 verification | [Tournament operations](features/donk-toss-operations.md) |
+| Arena, referee remote, Live Center, archive, preview and R4 verification | [Live tournament products](features/donk-toss-live.md) |
+| R5.1 milestone status, staging evidence, migrations, deployment and rollback | [Deployment readiness](features/donk-toss-deployment.md) |
+| R5 release evidence, PRD audit and outstanding gates | [Go/no-go report](features/donk-toss-release.md) |
+| Tournament setup, privacy controls and paper recovery | [Operator runbook](features/donk-toss-operator.md) |
+| Phone controls, rulings and interruptions | [Referee quick start](features/donk-toss-referee.md) |
+| Physical, accessibility and recovery drills | [Venue rehearsal checklist](features/donk-toss-rehearsal.md) |
 | Event identity and deployment lifecycle | [Events / Deployments](features/events-deployments.md) |
 | Personal planning workspace | [Deployment Ops](features/deployment-ops.md) |
 | Scores, state transitions and competing legacy paths | [Readiness and automatic lifecycle](features/readiness-lifecycle.md) |

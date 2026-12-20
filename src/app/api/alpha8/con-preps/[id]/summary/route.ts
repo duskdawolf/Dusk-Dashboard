@@ -119,7 +119,7 @@ export async function GET(
     const paidCostCents = sum("paid");
     const unbudgetedCostCents = sum("unbudgeted");
 
-    const whereToFind = await buildWhereToFindDusk(prep.event_id);
+    const whereToFind = await buildWhereToFindDusk(prep.event_id, "operator");
 
     return NextResponse.json({
       prep,

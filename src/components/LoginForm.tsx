@@ -3,7 +3,8 @@
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
-export function LoginForm() {
+export function LoginForm({ referee = false }: { referee?: boolean }) {
+  const destination = referee ? "/donk-toss/referee" : "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState("");
@@ -21,7 +22,7 @@ export function LoginForm() {
         return;
       }
 
-      window.location.href = "/dashboard";
+      window.location.href = destination;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not sign in.");
     }
@@ -69,7 +70,7 @@ export function LoginForm() {
 
     const supabase = createBrowserSupabaseClient();
     const emailRedirectTo =
-      `${window.location.origin}/auth/callback?next=${encodeURIComponent("/dashboard")}`;
+      `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`;
 
     const { error } = await supabase.auth.signInWithOtp({
       email,
@@ -83,7 +84,7 @@ export function LoginForm() {
     <div className="panel">
       <form onSubmit={passwordLogin} className="space-y-4">
         <label className="form-label">
-          Dashboard email
+          {referee ? "Referee email" : "Dashboard email"}
           <input
             className="form-input"
             type="email"
@@ -126,10 +127,10 @@ export function LoginForm() {
           </button>
         </div>
 
-        <p className="text-xs text-slate-500">
+        {!referee && <p className="text-xs text-slate-500">
           No Google OAuth setup required. Your dashboard username is your
           authorized email address.
-        </p>
+        </p>}
 
         {status ? <p className="text-sm text-slate-400">{status}</p> : null}
       </form>
