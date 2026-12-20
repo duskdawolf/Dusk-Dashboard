@@ -2,16 +2,24 @@
 
 **Protected release path.** The owner elected to skip further staging work. Keep the two staging discrepancies and unrun hosted browser checks recorded as residual risk. Use the clean migration chain for first install. Never use the staging-only variants. Physical rehearsal gates live competition only. See the [R5 baseline](donk-toss-release.md), [operator runbook](donk-toss-operator.md), [referee card](donk-toss-referee.md) and [rehearsal sheet](donk-toss-rehearsal.md).
 
+## Production record
+
+[PR #6](https://github.com/duskdawolf/Dusk-Dashboard/pull/6) shipped the protected application at `c049d49`. The four original SQL files in the migration table below were installed in order in one transaction through the SQL editor. Readback passed 32/32 checks and matched all 21 release function bodies. **Do not replay these files.** An editor installation can be absent from the CLI migration history. Reconcile history against the installed definitions before any future automated push. The protected build passed 18 anonymous HTTP checks. Full production restore remains unverified.
+
+The owner subsequently approved the public tournament surface. [Vercel deployment configuration](../../vercel.ts) supplies the server switch on the canonical production project only. Preview and local deployments receive no automatic opt-in. An explicit project variable takes precedence. The switch enables the synthetic exhibition and eligible spectator routes. It creates no project, link, schedule, broadcast or consent. An operator must still authorize every draw separately. Private and restricted sessions remain ineligible.
+
+To close all tournament coverage, set `DONK_TOSS_PUBLIC_ENABLED=false` in the production environment and redeploy, or roll back to the protected build with no explicit opt-in. Verify the empty directory, unavailable exhibition, denied live reads and closed control desk switch. Withdraw individual broadcasts and schedules separately in Master Control. The schedule view has its own policy. Review prior authorizations before reopening.
+
 ## Milestones
 
 | Milestone | Status | Evidence or exit condition |
 | --- | --- | --- |
 | Automated verification | PASS | Local contracts, database, browser, type and build checks described below |
 | Hosted staging verification | BLOCKED | 30 of 32 metadata checks passed. Two schema differences remain. Full hosted Next.js verification was waived for this release |
-| Production deployment readiness | PENDING | Final candidate build, recovery scope and transaction checks govern this direct release |
-| Production deployment | PENDING | Verify the live release separately after database and application cutover |
+| Production deployment readiness | PASS | Owner accepted limited recovery. Transaction and rollback rehearsals passed |
+| Production deployment | PASS | Protected deployment verified on the production domain |
 | Private operational testing readiness | PENDING | Closed-mode local rehearsal passed. Complete the deployed access checks before an operator drill |
-| Public launch readiness | PENDING | Separate owner authorization, audience and naming consent, safe listings, load and withdrawal checks |
+| Public launch readiness | PENDING | Site coverage approved. Confirm live responses after rollout and verify consent, eligibility, load and withdrawal before broadcasting an event |
 | Physical rehearsal | PENDING | No real-device, screen-reader, projector, venue connectivity or operator rehearsal result claimed |
 | Live tournament certification | PENDING | Two successful physical rehearsals, V1–V3, staffing and owner sign-off |
 
@@ -55,7 +63,7 @@ Read-only production metadata showed PostgreSQL 17.6, existing profiles, project
 
 For an empty tournament schema, apply the four original bodies in order within a single transaction. Verify project identity, old schema, grants, application head and recovery scope immediately beforehand. Use a short lock timeout and abort unless all 32 checks pass and no link, session or tournament exists before commit. Recheck permissions and endpoints after schema refresh. Record which files the single transaction covered so nobody reapplies them. Stop on any partial installation. Stop on drift. No SQL here creates a tournament, sends a message, enables a provider, replaces Cron, opens a display or publishes coverage. No Make polling is introduced.
 
-**GitHub order.** The currently open chain is [#1](https://github.com/duskdawolf/Dusk-Dashboard/pull/1) → [#2](https://github.com/duskdawolf/Dusk-Dashboard/pull/2) → [#3](https://github.com/duskdawolf/Dusk-Dashboard/pull/3) → [#4](https://github.com/duskdawolf/Dusk-Dashboard/pull/4) → [#5](https://github.com/duskdawolf/Dusk-Dashboard/pull/5) → [#6](https://github.com/duskdawolf/Dusk-Dashboard/pull/6). The commits already form one ancestry chain off main. Use the complete #6 head against main for a single release with history preserved. Check the full comparison, head SHA and base SHA. No intermediate deployment or second application of earlier PRs is required.
+**GitHub order.** The release included [#1](https://github.com/duskdawolf/Dusk-Dashboard/pull/1) → [#2](https://github.com/duskdawolf/Dusk-Dashboard/pull/2) → [#3](https://github.com/duskdawolf/Dusk-Dashboard/pull/3) → [#4](https://github.com/duskdawolf/Dusk-Dashboard/pull/4) → [#5](https://github.com/duskdawolf/Dusk-Dashboard/pull/5) → [#6](https://github.com/duskdawolf/Dusk-Dashboard/pull/6). The merge of #6 includes the full chain. Do not apply predecessor PRs again.
 
 ## Direct release evidence
 
@@ -71,7 +79,7 @@ For an empty tournament schema, apply the four original bodies in order within a
 - [ ] Record the existing deployment ID, rollback build, migration versions, maintenance owner, authorized window and status of protected publishing jobs. Verify the dashboards, account logins, current deployment pages, directory, provider connections, job IDs, receipts and scheduled timestamps read-only. Never send a test post, force a Cron tick or duplicate a pending job.
 - [ ] Record backup availability and recovery limits. For this additive release, snapshot existing project policies and grants, record the known-good build and rehearse rollback. A full encrypted off-site backup is still recommended and required before destructive work. Confirm roles, schemas, policies, data, migration ledger, Auth recovery and Storage objects separately. A database dump alone does not capture stored files. The organization is on Free. No managed daily backup, point-in-time entitlement or production restore has been verified. Follow [Supabase backup guidance](https://supabase.com/docs/guides/platform/backups) and use an approved recovery environment isolated from staging and external providers. Never import production records or credentials into this rehearsal project.
 - [ ] Confirm the direct release scope, reviewed commit, migration order, release target and timing with the owner. **No planned downtime** is the objective. Constraint validation, index creation, grants, DDL locks and route cutover can briefly interrupt access. Measure lock duration in a rehearsal, use bounded lock waits and abort on contention. No paid resources were ordered. Confirm actual usage, egress, backup storage and [optional PITR pricing](https://supabase.com/docs/guides/platform/manage-your-usage/point-in-time-recovery) before any new cost.
-- [ ] Only after approval apply the migration chain above with the old application still serving. Verify each target and transaction. Deploy the approved build with `DONK_TOSS_PUBLIC_ENABLED` unset. Only literal `true` allows the public tournament APIs and synthetic exhibition. This server-only switch does not change database grants. The R1 schedule view has its own eligibility policy. Keep test links and sessions private, the permanent project controlled, broadcasts off and operator access scoped. Never promote staging credentials, identities or synthetic draws.
+- [ ] Only after approval apply the migration chain above with the old application still serving. Verify each target and transaction. For a protected deployment, explicitly set `DONK_TOSS_PUBLIC_ENABLED=false` to override the production launch configuration. Only literal `true` allows the public tournament APIs and synthetic exhibition. This server-only switch does not change database grants. The R1 schedule view has its own eligibility policy. Keep test links and sessions private, the permanent project controlled, broadcasts off and operator access scoped. Never promote staging credentials, identities or synthetic draws.
 
 ## Post-deployment smoke tests and launch
 
