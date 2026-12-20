@@ -34,7 +34,7 @@
 
 ## Production operations
 
-Deployment, private testing, public launch and certification require separate decisions. Use synthetic accounts only in an isolated rehearsal. Keep private test sessions and schedules private, broadcast off and public coverage locked. Never enable a public link to make a projector work. No electronic competition until two physical rehearsals and event sign-off. Stop for any unexplained exposure, stale authority, duplicate or score discrepancy.
+Deployment, private testing, public launch and certification require separate decisions. Use synthetic accounts only in an isolated rehearsal. For a private test, keep the link and schedule private, choose a restricted audience and leave broadcast off even when the site-wide coverage switch is on. Verify anonymous denial independently. Never enable a public link to make a projector work. No electronic competition until two physical rehearsals and event sign-off. Stop for any unexplained exposure, stale authority, duplicate or score discrepancy.
 
 ## 4 · Incident and paper recovery
 
