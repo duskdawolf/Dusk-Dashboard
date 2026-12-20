@@ -2,6 +2,7 @@
 No browser request interception or synthetic API responses.
 """
 
+import argparse
 import json
 import os
 import re
@@ -20,7 +21,7 @@ def button(page, text):
     return page.get_by_role("button", name=re.compile("^" + re.escape(text), re.IGNORECASE)).first
 
 
-def run(sql, users):
+def run(sql, users, protected):
     checks = sql(Path(__file__).with_name("donk-toss-staging-check.sql").read_text()).splitlines()
     failed = [row for row in checks if not row.endswith("|t")]
     assert len(checks) == 32 and not failed, (len(checks), failed)
@@ -42,7 +43,7 @@ def run(sql, users):
     series = sql("select series_id from convention_editions where id='" + ane + "'")
     source = "https://www.anthronewengland.com/"
     sql(f"update convention_series set official_url='{source}' where id='{series}'")
-    project = sql("select id from projects where slug='donk-toss'")
+    assert not sql("select id from projects where slug='donk-toss'")
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -153,7 +154,23 @@ def run(sql, users):
             admin.locator("select[name=mode]").select_option(mode)
             press(button(admin, "Apply mode"))
 
-        print("Signed in", len(api(projects)["projects"]), flush=True)
+        assert not api(projects)["projects"]
+        admin.goto(APP + "/dashboard/donk-toss")
+        create = button(admin, "Create private Furry Donk Toss project")
+        expect(create).to_be_visible()
+        assert sql("select count(*) from projects") == "0"
+        project = press(create)["id"]
+        expect(create).to_have_count(0)
+        assert sql("select id from projects where slug='donk-toss' and not published") == project
+        assert sql("select count(*) from sessions") == sql("select count(*) from project_deployments") == "0"
+        assert sql("select count(*) from toss.tournaments") == "0"
+        admin.reload()
+        expect(admin.locator("select[name=project]")).to_have_value(project)
+        expect(create).to_have_count(0)
+        print("Explicit private project creation and recovery without automatic activation passed")
+        # Only this isolated test fixture opts in to the public spectator exercises.
+        if not protected:
+            sql("update projects set published=true where slug='donk-toss'")
         # Local official-source fixture only. No ingest or external fetch.
         facts = {
             "edition_key": "catalog:10000000-0000-4000-8000-000000000010",
@@ -199,6 +216,42 @@ def run(sql, users):
         )[0] in (401, 403, 404)
         assert personal() == before
         print("R1 local directory source rejection, idempotent approval and anonymous grants passed")
+        if protected:
+            assert not api(endpoint)["publicEnabled"]
+            link, sid = setup(ane, "Private", 2, 1, "restricted")
+            assign(1, 2)
+            wave(1)
+            display("championship")
+            snapshot = api(endpoint + "?sessionId=" + sid)
+            api(
+                endpoint,
+                body={
+                    "sessionId": sid,
+                    "seq": snapshot["tournament"]["seq"],
+                    "command": {"kind": "broadcast", "enabled": True},
+                },
+                status=403,
+            )
+            venue = page(0)
+            venue.goto(APP + "/donk-toss/arena?sessionId=" + sid)
+            expect(venue.locator(".dt-tile")).to_have_count(1)
+            ref = page(2, True)
+            ref.locator(f'.dt-remote a[href*="sessionId={sid}&court=1"]').click()
+            button(ref, "Sitting Donk").click()
+            button(ref, "Confirm result").click()
+            expect(ref.locator(".dt-turn")).to_contain_text("wins")
+            expect(venue.locator(".champion")).to_be_visible(timeout=8000)
+            assert api("/api/donk-toss/directory", public) == []
+            assert public.request.post(APP + "/api/donk-toss/preview", data={}).status == 404
+            api("/api/donk-toss/venue?sessionId=" + sid, public, status=404)
+            for suffix in ["", "&court=1&after=0", "&matchId=" + snapshot["matches"][0]["id"]]:
+                api("/api/donk-toss/live?sessionId=" + sid + suffix, public, status=404)
+            assert sql("select count(*) from public_project_sessions") == "0"
+            assert sql("select count(*) from toss.actions where kind='score'") == "1"
+            assert not errors and personal() == before
+            print("Closed release: private admin, mobile scoring, venue access and anonymous denials passed")
+            browser.close()
+            return
         link, sid = setup(ane, "Open", 8, 4)
         press(button(admin, "Publish edition link"))
         assert api(projects + "?linkId=" + link)["links"][0]["visibility"] == "public"
@@ -456,6 +509,9 @@ def run(sql, users):
         adjudicate(1, "replay")
         wave(1)
         display("championship")
+        # The same slot can show an enabled revision-zero screen for an older
+        # attempt until the next poll. Confirm the new attempt and live lease.
+        expect(refs[0].locator(".dt-remote-title")).to_contain_text("Attempt 3", timeout=8000)
         expect(button(refs[0], "Miss")).to_be_enabled(timeout=8000)
         sitting(refs[0])
         refresh()
@@ -601,5 +657,8 @@ def run(sql, users):
 
 
 if __name__ == "__main__":
-    with stack() as (sql, users), application():
-        run(sql, users)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--protected", action="store_true", help="Exercise private operations with no public switch")
+    args = parser.parse_args()
+    with stack() as (sql, users), application(public_enabled=not args.protected):
+        run(sql, users, args.protected)

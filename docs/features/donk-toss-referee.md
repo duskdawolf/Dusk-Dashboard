@@ -1,5 +1,7 @@
 # Donk Toss Live · Referee quick start
 
+After a ruling or supervised replay, confirm the match number, **Attempt**, both names and the new revision with the desk. Wait for the current attempt before scoring. Stop and refresh if the desk and phone differ.
+
 **Stop if the session, court, thrower, score or connection looks wrong.** Read back the last acknowledged revision to Master Control. Keep this tab open.
 
 ## Before the first toss

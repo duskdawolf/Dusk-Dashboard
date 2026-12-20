@@ -57,6 +57,7 @@ export function refereeSnapshot(s: Snapshot, court: string) {
           B: alias(game.b),
           status: gameStatus(game),
           slot: game.slot,
+          attempt: game.attempt ?? 0,
           stage: game.setup?.stage,
           paperOpen: !!game.supervisor && game.supervisor !== grant.referee,
           revision: game.revision,

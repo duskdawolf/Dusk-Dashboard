@@ -227,7 +227,31 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
               </select>
             </label>
             {catalog && !catalog.project && (
-              <p>Active Donk Toss project unavailable. Check project access.</p>
+              <div className="space-y-2">
+                {catalog.canSetVisibility ? (
+                  <>
+                    <p>Set up the permanent project once. It stays private and creates no tournaments.</p>
+                    <button
+                      type="button"
+                      className="button-secondary"
+                      onClick={() =>
+                        run(async () => {
+                          await request(projects, {
+                            action: "createProject",
+                            slug: "donk-toss",
+                            name: "Furry Donk Toss",
+                          });
+                          setCatalog(await request<Catalog>(endpoint));
+                        })
+                      }
+                    >
+                      Create private Furry Donk Toss project
+                    </button>
+                  </>
+                ) : (
+                  <p>Ask an administrator to check the active project and your assignment.</p>
+                )}
+              </div>
             )}
             <button className="button-primary" disabled={!catalog?.project}>
               Open or activate project link

@@ -175,7 +175,6 @@ def fixture():
         alter function auth.jwt() owner to supabase_auth_admin;
         alter role supabase_auth_admin set search_path=auth;
         grant create on database postgres to supabase_auth_admin;
-        insert into projects(slug,name,published) values ('donk-toss','Furry Donk Toss',true);
         """,
             Path("supabase/migrations/20261219_donk_toss_tournaments.sql").read_text(),
             Path("supabase/migrations/20261220_donk_toss_display.sql").read_text(),
@@ -326,7 +325,7 @@ def stack():
 
 
 @contextlib.contextmanager
-def application():
+def application(*, public_enabled):
     # Prevent .env files, provider keys, unrelated caches or a configured
     # deployment URL from entering this build.
     with tempfile.TemporaryDirectory(prefix="donk-test-", dir=Path.cwd().parent) as tmp:
@@ -346,10 +345,11 @@ def application():
         (out / "node_modules").symlink_to(Path("node_modules").resolve())
         env = {
             **CLEAN,
-            "DONK_TOSS_PUBLIC_ENABLED": "true",
             "NEXT_PUBLIC_SUPABASE_URL": API,
             "NEXT_PUBLIC_SUPABASE_ANON_KEY": ANON,
         }
+        if public_enabled:
+            env["DONK_TOSS_PUBLIC_ENABLED"] = "true"
         print("Building an isolated copy", flush=True)
         sp.run(
             ["node_modules/.bin/next", "build", "--webpack"],

@@ -243,6 +243,7 @@ export function Remote({ data, at, stale, preview, send }: Props) {
       <div className="dt-remote-title">
         <b>
           Court {court} · {game ? "Match " + game.slot : "Ready"}
+          {game && game.attempt > 0 && <small> · Attempt {game.attempt + 1}</small>}
           <small> · Rev {game?.revision ?? 0}</small>
         </b>
         <span>
