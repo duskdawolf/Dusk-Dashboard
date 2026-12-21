@@ -161,7 +161,11 @@ def fixture():
             *policies,
             Path("supabase/ALPHA_V31_2_CONVENTION_DIRECTORY_RUN_THIS.sql").read_text(),
             Path("supabase/migrations/20261218_project_sessions.sql").read_text(),
-            """alter table events add column slug text;
+            """alter table events add column slug text, add column state_code text,
+          add column next_stop_asset_status text, add column next_stop_asset_url text;
+        alter table con_preps add column status text, add column owner_user_id uuid,
+          add column created_at timestamptz default now();
+        grant select on con_preps, events to service_role;
         grant select(slug,published,convention_edition_id) on events to anon,authenticated;
         alter table events enable row level security;
         create policy event_public on events for select using (published);

@@ -50,7 +50,6 @@ export default async function DashboardPage() {
 
   return (
     <section className="space-y-6">
-      <Link className="button-primary" href="/dashboard/donk-toss">New Tournament Deployment · Donk Toss</Link>
       <ChaosCopilot contextType="global" />
 
       <CopilotUsageCard />
