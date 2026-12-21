@@ -2,17 +2,8 @@
 
 import { FormEvent, useState } from "react";
 import { WorkspaceSheet } from "./WorkspaceSheet";
-import { EditionPicker } from "@/components/convention-directory/EditionPicker";
-import type { PublicEdition } from "@/lib/convention-directory/model";
+import { EditionFinder } from "@/components/deployments/EditionFinder";
 import { TagInput } from "@/components/alpha91/TagInput";
-
-function localDateTime(value?: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 function parseTags(value: FormDataEntryValue | null) {
   return Array.from(
@@ -37,7 +28,10 @@ export function Alpha8AddDeploymentSheet(props: {
   onCreated: (prepId: string) => Promise<void> | void;
 }) {
   const [eventType, setEventType] = useState("convention");
-  const [found, setFound] = useState<PublicEdition | null>(null);
+  async function open(id: string) {
+    await props.onCreated(id);
+    props.onClose();
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,9 +49,9 @@ export function Alpha8AddDeploymentSheet(props: {
         location: String(data.get("location") ?? "").trim() || null,
         state_code: String(data.get("state_code") ?? "").trim() || null,
         event_type: eventType,
-        convention_edition_id: eventType === "convention" ? found?.id : null,
+        convention_edition_id: null,
         tags: parseTags(data.get("tags")),
-        tag: parseTags(data.get("tags"))[0] ?? "Convention",
+        tag: parseTags(data.get("tags"))[0] ?? "Event",
         event_theme: String(data.get("event_theme") ?? "").trim() || null,
         description: String(data.get("description") ?? "").trim() || null,
         route_visible: true,
@@ -84,176 +78,163 @@ export function Alpha8AddDeploymentSheet(props: {
 
   return (
     <WorkspaceSheet
-      title="Add Deployment"
-      subtitle="Select an official Convention Edition or plan another kind of event."
+      title={eventType === "convention" ? "Find a convention" : "Other event"}
+      busy={busy}
+      guardEdits={eventType !== "convention"}
       onClose={props.onClose}
     >
       <div className="grid gap-5">
-        <label className="grid gap-2">
-          Deployment type
-          <select
-            value={eventType}
-            onChange={(e) => {
-              setEventType(e.target.value);
-              setFound(null);
-            }}
-            className="rounded-xl border border-white/10 bg-[#07101b] p-3"
-          >
-            <option value="convention">Convention</option>
-            <option value="public">Other Event</option>
-            <option value="meetup">Other Event · Meetup</option>
-            <option value="hosting">Other Event · Hosting</option>
-          </select>
-        </label>
         {eventType === "convention" ? (
-          <EditionPicker selected={found} onSelect={setFound} />
-        ) : null}
-
-        <form
-          key={JSON.stringify(found)}
-          onSubmit={submit}
-          className="grid gap-4"
-        >
-          <label className="grid gap-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Event name
-            </span>
-            <input
-              name="title"
-              readOnly={eventType === "convention"}
-              required
-              defaultValue={found?.name ?? ""}
-              className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-            />
-          </label>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-                Starts
-              </span>
-              <input
-                name="start_at"
-                readOnly={eventType === "convention"}
-                type="datetime-local"
-                required
-                defaultValue={
-                  found?.date_precision === "date_only" && found.start_at
-                    ? `${found.start_at.slice(0, 10)}T00:00`
-                    : localDateTime(found?.start_at)
-                }
-                className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-              />
-            </label>
-            <label className="grid gap-1.5">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-                Ends
-              </span>
-              <input
-                name="end_at"
-                readOnly={eventType === "convention"}
-                type="datetime-local"
-                defaultValue={
-                  found?.date_precision === "date_only" && found.end_at
-                    ? `${found.end_at.slice(0, 10)}T00:00`
-                    : localDateTime(found?.end_at)
-                }
-                className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1.5">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-                Location
-              </span>
-              <input
-                name="location"
-                readOnly={eventType === "convention"}
-                defaultValue={found?.location ?? ""}
-                className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-              />
-            </label>
-            <label className="grid gap-1.5">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-                State
-              </span>
-              <input
-                name="state_code"
-                defaultValue={""}
-                placeholder="CT"
-                className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-              />
-            </label>
-          </div>
-
-          <label className="grid gap-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Theme
-            </span>
-            <input
-              name="event_theme"
-              readOnly={eventType === "convention"}
-              defaultValue={found?.theme ?? ""}
-              className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-            />
-          </label>
-
-          <TagInput
-            name="tags"
-            defaultTags={eventType === "convention" ? "Convention" : "Event"}
-          />
-
-          <label className="grid gap-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Suiting?
-            </span>
-            <select
-              name="suiting_mode"
-              defaultValue="not_suiting"
-              className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-            >
-              <option value="not_suiting">Not Suiting</option>
-              <option value="partialing">Partialing</option>
-              <option value="fullsuiting">Fullsuiting</option>
-            </select>
-          </label>
-
-          <label className="grid gap-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Description
-            </span>
-            <textarea
-              name="description"
-              defaultValue={""}
-              className="min-h-20 rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-            />
-          </label>
-
-          {error ? (
-            <div className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">
-              {error}
-            </div>
-          ) : null}
-
-          <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
+          <>
             <button
               type="button"
-              onClick={props.onClose}
-              className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-black text-slate-300"
+              disabled={busy}
+              onClick={() => setEventType("public")}
+              className="justify-self-start text-sm font-semibold text-dusk-aqua"
             >
-              Cancel
+              + Meetup or other event
             </button>
-            <button
-              type="submit"
-              disabled={busy || (eventType === "convention" && !found)}
-              className="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50"
-            >
-              {busy ? "Creating…" : "Add Deployment"}
-            </button>
-          </div>
-        </form>
+            <EditionFinder open={open} busy={busy} setBusy={setBusy} />
+          </>
+        ) : (
+          <>
+            <label className="grid gap-2">
+              Event type
+              <select
+                value={eventType}
+                onChange={(e) => {
+                  setEventType(e.target.value);
+                }}
+                className="rounded-xl border border-white/10 bg-[#07101b] p-3"
+              >
+                <option value="convention">Convention</option>
+                <option value="public">Other Event</option>
+                <option value="meetup">Other Event · Meetup</option>
+                <option value="hosting">Other Event · Hosting</option>
+              </select>
+            </label>
+            <form onSubmit={submit} className="grid gap-4">
+              <label className="grid gap-1.5">
+                <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  Event name
+                </span>
+                <input
+                  name="title"
+                  required
+                  className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                />
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-1.5">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                    Starts
+                  </span>
+                  <input
+                    name="start_at"
+                    type="datetime-local"
+                    required
+                    className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                  />
+                </label>
+                <label className="grid gap-1.5">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                    Ends
+                  </span>
+                  <input
+                    name="end_at"
+                    type="datetime-local"
+                    className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                  />
+                </label>
+              </div>
+              <details className="rounded-xl bg-white/5 px-3">
+                <summary className="py-3 font-semibold text-dusk-aqua">
+                  Details
+                </summary>
+                <div className="grid gap-4 pb-3">
+                  {" "}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="grid gap-1.5">
+                      <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                        Location
+                      </span>
+                      <input
+                        name="location"
+                        className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                      />
+                    </label>
+                    <label className="grid gap-1.5">
+                      <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                        State
+                      </span>
+                      <input
+                        name="state_code"
+                        defaultValue={""}
+                        placeholder="CT"
+                        className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                      />
+                    </label>
+                  </div>
+                  <label className="grid gap-1.5">
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                      Theme
+                    </span>
+                    <input
+                      name="event_theme"
+                      className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                    />
+                  </label>
+                  <TagInput name="tags" defaultTags="Event" />
+                  <label className="grid gap-1.5">
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                      Suiting?
+                    </span>
+                    <select
+                      name="suiting_mode"
+                      defaultValue="not_suiting"
+                      className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                    >
+                      <option value="not_suiting">Not Suiting</option>
+                      <option value="partialing">Partialing</option>
+                      <option value="fullsuiting">Fullsuiting</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1.5">
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                      Description
+                    </span>
+                    <textarea
+                      name="description"
+                      defaultValue={""}
+                      className="min-h-20 rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                    />
+                  </label>
+                </div>
+              </details>{" "}
+              {error ? (
+                <div className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">
+                  {error}
+                </div>
+              ) : null}
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
+                <button
+                  type="button"
+                  onClick={props.onClose}
+                  className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-black text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50"
+                >
+                  {busy ? "Creating…" : "Add Deployment"}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </WorkspaceSheet>
   );

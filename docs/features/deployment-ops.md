@@ -1,5 +1,7 @@
 # Deployment Ops
 
+See [P1 mobile operations](one-handed-ops.md) for the current dashboard, convention finder, activation and retry behavior. Earlier form and navigation descriptions below document the Alpha baseline.
+
 This describes the implementation at Alpha v31.2.
 Repository source establishes behavior; it does not establish which migrations,
 credentials, or cron jobs are installed in a live Supabase project.

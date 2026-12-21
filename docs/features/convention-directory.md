@@ -1,5 +1,7 @@
 # Convention Directory — Alpha v31.2
 
+See [P1 mobile operations](one-handed-ops.md) for the current dashboard, convention finder, activation and retry behavior. Earlier form and navigation descriptions below document the Alpha baseline.
+
 **CURRENT implementation; requires migration and source configuration.** The directory owns official convention facts. `events` remains the universal deployment object; personal plans remain in the existing planning tables. Neither a directory refresh nor candidate approval writes planning records.
 
 ## Identity, verification and ownership

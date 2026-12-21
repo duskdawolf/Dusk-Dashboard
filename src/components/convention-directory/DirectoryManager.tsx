@@ -165,7 +165,12 @@ export function DirectoryManager() {
   );
   return (
     <div className="grid gap-6 py-6">
-      <h2 className="text-3xl font-black">Convention Directory</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>Convention Directory</h1>
+        <a className="ops-main" href="/dashboard/con-prep?add=1">
+          Find a convention
+        </a>
+      </div>
       <p className="text-slate-400">
         Maintain official facts here. Deployment Ops selects these editions;
         personal attendance and reservations stay in each deployment.

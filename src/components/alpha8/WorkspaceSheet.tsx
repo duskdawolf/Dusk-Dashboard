@@ -1,44 +1,85 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
 
 export function WorkspaceSheet(props: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   onClose: () => void;
+  busy?: boolean;
+  guardEdits?: boolean;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const dirty = useRef(false);
+  useEffect(() => {
+    const node = ref.current!;
+    const trigger = document.activeElement;
+    node.showModal();
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      node.close();
+      document.body.style.overflow = old;
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus({ preventScroll: true });
+    };
+  }, []);
+  function dismiss() {
+    if (
+      !props.busy &&
+      (!props.guardEdits || !dirty.current || confirm("Discard your changes?"))
+    )
+      props.onClose();
+  }
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm md:items-center md:p-6"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={ref}
+      className="ops-sheet"
       aria-label={props.title}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
+      onCancel={(e) => {
+        e.preventDefault();
+        dismiss();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          const b = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientY < b.top ||
+            e.clientY > b.bottom ||
+            e.clientX < b.left ||
+            e.clientX > b.right
+          )
+            dismiss();
+        }
       }}
     >
-      <div className="max-h-[92vh] w-full overflow-hidden rounded-t-[28px] border border-white/10 bg-[#0b1625] shadow-2xl md:max-w-2xl md:rounded-[28px]">
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 px-5 py-4 md:px-6">
-          <div>
-            <h2 className="text-xl font-black text-white">{props.title}</h2>
-            {props.subtitle ? (
-              <p className="mt-1 text-sm text-slate-500">{props.subtitle}</p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={props.onClose}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-lg text-slate-300"
-            aria-label="Close"
-          >
-            ×
-          </button>
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 py-2 pl-5 pr-2">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">{props.title}</h2>
+          {props.subtitle && (
+            <p className="text-sm text-slate-300">{props.subtitle}</p>
+          )}
         </div>
-        <div className="max-h-[calc(92vh-76px)] overflow-y-auto p-5 md:p-6">
-          {props.children}
-        </div>
+        <button
+          type="button"
+          className="ops-icon"
+          aria-label="Close"
+          disabled={props.busy}
+          onClick={dismiss}
+        >
+          <X size={22} />
+        </button>
       </div>
-    </div>
+      <div
+        className="ops-scroll"
+        onChange={() => {
+          dirty.current = true;
+        }}
+      >
+        {props.children}
+      </div>
+    </dialog>
   );
 }
