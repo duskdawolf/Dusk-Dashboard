@@ -1,7 +1,9 @@
+import { z } from "zod";
+import { requirePlanner, planEdition } from "@/lib/deployments/activation";
 import { conventionForDeployment } from "@/lib/convention-directory/server";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { alpha7ErrorResponse, requireAlpha7Admin } from "@/lib/alpha7/auth";
+import { alpha7ErrorResponse } from "@/lib/alpha7/auth";
 import { createAlpha7SupabaseAdmin } from "@/lib/alpha7/supabase-admin";
 
 function slugify(value: string) {
@@ -22,10 +24,21 @@ function quarterFor(value: string) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireAlpha7Admin();
+    const user = await requirePlanner();
+    const input = await request.json().catch(() => null);
+    if (input?.event_type === "convention") {
+      const edition = z.string().uuid().safeParse(input.convention_edition_id);
+      if (!edition.success)
+        return NextResponse.json(
+          { error: "Choose a convention edition." },
+          { status: 400 },
+        );
+      const result = await planEdition(edition.data, user.id);
+      return NextResponse.json({ ok: true, ...result });
+    }
     const body = await conventionForDeployment(
       createAlpha7SupabaseAdmin(),
-      await request.json().catch(() => null),
+      input,
     );
 
     const title = String(body.title ?? "").trim();

@@ -5,7 +5,9 @@ import { DonkTossAction } from "@/components/donk-toss/DonkTossAction";
 import { DirectoryFreshnessButton } from "@/components/convention-directory/DirectoryFreshnessButton";
 import { ConventionInformation } from "@/components/convention-directory/ConventionInformation";
 import type { PublicEdition } from "@/lib/convention-directory/model";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Check, Plus, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Alpha8ChaosCard } from "./Alpha8ChaosCard";
 import { Alpha8NextStopCard } from "./Alpha8NextStopCard";
 import { Alpha8AddDeploymentSheet } from "./Alpha8AddDeploymentSheet";
@@ -87,24 +89,10 @@ function niceDate(value?: string | null) {
   }).format(date);
 }
 
-function dateRange(start?: string | null, end?: string | null) {
-  if (!start) return "Dates TBA";
-  const a = niceDate(start);
-  if (!end) return a;
-  const b = niceDate(end);
-  return a === b ? a : `${a} – ${b}`;
-}
-
 function completedTask(status: unknown) {
-  return ["done", "complete", "completed"].includes(
+  return ["done", "skipped", "complete", "completed"].includes(
     String(status ?? "").toLowerCase(),
   );
-}
-
-function selectedFromUrl(options: Option[]) {
-  if (typeof window === "undefined") return null;
-  const id = new URL(window.location.href).searchParams.get("prep");
-  return id && options.some((option) => option.id === id) ? id : null;
 }
 
 function EditButton(props: {
@@ -130,12 +118,18 @@ function EditButton(props: {
 export function Alpha8ConventionWorkspace() {
   const [options, setOptions] = useState<Option[]>([]);
   const [selected, setSelected] = useState("");
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const [loaded, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editor, setEditor] = useState<EditorState>(null);
   const [addDeployment, setAddDeployment] = useState(false);
 
+  const search = useSearchParams();
+  const requested = search.get("prep");
+  const summary = loaded?.prep?.id === selected ? loaded : null;
+  const sequence = useRef(0);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
   const currentOption = useMemo(
     () => options.find((option) => option.id === selected) ?? null,
     [options, selected],
@@ -147,24 +141,26 @@ export function Alpha8ConventionWorkspace() {
     if (!res.ok) throw new Error(json.error ?? "Could not load deployments");
     const items = json.items ?? [];
     setOptions(items);
-    if (!items.length) setLoading(false);
-    setSelected((old) => {
-      if (
-        forceSelect &&
-        items.some((item: Option) => item.id === forceSelect)
-      ) {
-        return forceSelect;
-      }
-      return old || selectedFromUrl(items) || items[0]?.id || "";
-    });
+    setLoading(false);
+    const fromUrl = new URL(window.location.href).searchParams.get("prep");
+    setSelected(
+      (old) =>
+        [forceSelect, fromUrl, old].find(
+          (id) => id && items.some((o: Option) => o.id === id),
+        ) ||
+        items[0]?.id ||
+        "",
+    );
   }, []);
 
   const loadSummary = useCallback(async (id: string) => {
+    const version = ++sequence.current;
     setLoading(true);
     const res = await fetch(`/api/alpha8/con-preps/${id}/summary`, {
       cache: "no-store",
     });
     const json = await res.json();
+    if (version !== sequence.current) return;
     if (!res.ok) {
       throw new Error(json.error ?? "Could not load deployment workspace");
     }
@@ -174,7 +170,14 @@ export function Alpha8ConventionWorkspace() {
 
   const refresh = useCallback(async () => {
     if (!selected) return;
-    await Promise.all([loadOptions(), loadSummary(selected)]);
+    try {
+      await Promise.all([loadOptions(), loadSummary(selected)]);
+    } catch {
+      setError(
+        "Could not refresh your plan. Reload to see the latest changes.",
+      );
+      setLoading(false);
+    }
   }, [loadOptions, loadSummary, selected]);
 
   useEffect(() => {
@@ -185,27 +188,40 @@ export function Alpha8ConventionWorkspace() {
   }, [loadOptions]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (search.get("add") === "1") {
+      setAddDeployment(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("add");
+      window.history.replaceState(null, "", url);
+    }
+    if (requested && options.some((o) => o.id === requested))
+      setSelected(requested);
+  }, [search, requested, options]);
 
+  function choose(id: string) {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("add") !== "1") return;
-
-    setAddDeployment(true);
+    url.searchParams.set("prep", id);
     url.searchParams.delete("add");
-    window.history.replaceState({}, "", url.toString());
-  }, []);
-
+    window.history.replaceState(null, "", url);
+    setSelected(id);
+    setEditor(null);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   useEffect(() => {
     if (!selected) return;
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("prep", selected);
-      window.history.replaceState({}, "", url.toString());
-    }
+    setError("");
+    setNotice("");
+    let live = true;
     loadSummary(selected).catch((e) => {
-      setError(e.message);
-      setLoading(false);
+      if (live) {
+        setError(e.message);
+        setLoading(false);
+      }
     });
+    return () => {
+      live = false;
+      sequence.current++;
+    };
   }, [selected, loadSummary]);
 
   async function patchQuick(
@@ -213,26 +229,89 @@ export function Alpha8ConventionWorkspace() {
     recordId: string | null,
     values: Record<string, unknown>,
   ) {
-    const res = await fetch(`/api/alpha8/con-preps/${selected}/records`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ resource, recordId, values }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error ?? "Could not save change.");
-    await refresh();
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/alpha8/con-preps/${selected}/records`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ resource, recordId, values }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Could not save change.");
+      await loadSummary(selected);
+      setNotice("Saved");
+    } finally {
+      setLoading(false);
+      setSaving(false);
+    }
   }
-
+  const finder = addDeployment ? (
+    <Alpha8AddDeploymentSheet
+      onClose={() => setAddDeployment(false)}
+      onCreated={async (id) => {
+        await loadOptions(id);
+        choose(id);
+      }}
+    />
+  ) : null;
+  const find = (
+    <button
+      type="button"
+      className="ops-main"
+      onClick={() => setAddDeployment(true)}
+    >
+      <Search size={18} />
+      Find a convention
+    </button>
+  );
   const editionId = currentOption?.event?.convention_edition_id;
-  if (!currentOption) {
+  if (!currentOption)
     return (
-      <section className="space-y-3 rounded-3xl border border-white/10 bg-[#0c1727] p-6 text-sm text-slate-400">
-        <p>{error || (loading ? "Loading Deployment Ops…" : "No personal deployments yet.")}</p>
+      <section className="grid gap-5">
+        <h1>Deployment Ops</h1>
+        <p role="status" className="ops-small">
+          {error ||
+            (loading ? "Loading plans…" : "No personal deployments yet.")}
+        </p>
+        {find}
+        {error && (
+          <button className="ops-quiet" onClick={() => location.reload()}>
+            Retry
+          </button>
+        )}
+        {finder}
       </section>
     );
-  }
 
   const event = summary?.event ?? currentOption.event;
+  const official = summary?.convention;
+  function displayDate(value?: string | null) {
+    if (!value) return "";
+    try {
+      return new Date(value).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone:
+          official?.date_precision === "date_only"
+            ? "UTC"
+            : official?.timezone || undefined,
+      });
+    } catch {
+      return niceDate(value);
+    }
+  }
+  const dates = [
+    ...new Set(
+      [
+        displayDate(official?.start_at || event?.start_at),
+        displayDate(official?.end_at || event?.end_at),
+      ].filter(Boolean),
+    ),
+  ].join(" – ");
   const prep = summary?.prep;
   const metrics = summary?.metrics;
   const readiness = Number(prep?.readiness_score ?? 0);
@@ -265,597 +344,541 @@ export function Alpha8ConventionWorkspace() {
           .filter(Boolean);
 
   return (
-    <section className="grid gap-5">
-      <header className="overflow-hidden rounded-[32px] border border-white/10 bg-gradient-to-br from-[#101b2e] via-[#111a2d] to-[#19192e] shadow-[0_28px_80px_rgba(0,0,0,.18)]">
-        <div className="p-5 md:p-7">
-          <div>
-            <div className="text-[11px] font-black uppercase tracking-[.22em] text-cyan-300">
-              v26 Alpha 8 · Deployment Ops
-            </div>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-white md:text-3xl">
-              Convention Workspace
-            </h1>
-          </div>
-
-          <div className="mt-5 grid gap-3">
-            <select
-              value={selected}
-              onChange={(e) => setSelected(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-[#07101b] px-4 py-3.5 text-base font-bold text-white outline-none focus:border-cyan-300/40"
-            >
-              {options.map((option, index) => (
-                <option key={option.id} value={option.id}>
-                  {index === 0 ? "NEXT — " : ""}
-                  {option.event?.title ?? "Untitled deployment"}
-                </option>
-              ))}
-            </select>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAddDeployment(true)}
-                className="rounded-xl border border-cyan-300/25 bg-cyan-300/10 px-4 py-3 text-xs font-black text-cyan-100"
+    <section className="grid min-w-0 gap-4">
+      <header className="grid min-w-0 gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="!text-xl">Deployment Ops</h1>
+          <button
+            type="button"
+            className="ops-quiet !px-3"
+            onClick={() => setAddDeployment(true)}
+          >
+            <Plus size={18} />
+            Add<span className="hidden sm:inline"> deployment</span>
+          </button>
+        </div>
+        <div className="ops-rows grid gap-3 p-4 sm:p-5">
+          <select
+            aria-label="Switch deployment"
+            className="w-full min-w-0 truncate bg-transparent !text-xl font-bold tracking-tight text-white md:text-2xl"
+            disabled={saving}
+            value={selected}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {options.map((o) => (
+              <option
+                key={o.id}
+                className="bg-slate-900 text-base"
+                value={o.id}
               >
-                + Add Deployment
-              </button>
-              {editionId && <DonkTossAction key={editionId} editionId={editionId} />}
-              <Link
-                href="/dashboard/events"
-                className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-black text-white"
-              >
-                All Deployments
-              </Link>
-              <Link
-                href="/dashboard/media"
-                className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-black text-white"
-              >
-                Media Library
-              </Link>
-              <button
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById("alpha8-chaos")
-                    ?.scrollIntoView({ behavior: "smooth", block: "center" })
-                }
-                className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-black text-white"
-              >
-                Ask Chaos
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  document
-                    .getElementById("alpha8-next-stop")
-                    ?.scrollIntoView({ behavior: "smooth", block: "center" })
-                }
-                className="rounded-xl bg-cyan-300 px-4 py-3 text-xs font-black text-slate-950"
-              >
-                Share Card
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-white/8 pt-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-3xl font-black tracking-tight text-white md:text-4xl">
-                  {event?.title ?? "Deployment"}
-                </h2>
-                <EditButton
-                  label="Edit Event"
-                  onClick={() => setEditor({ mode: "event", record: event })}
-                />
-              </div>
-              <div className="mt-2 text-sm text-slate-400">
-                {dateRange(event?.start_at, event?.end_at)}
-                {event?.location ? ` · ${event.location}` : ""}
-              </div>
-              {eventTags.length ? (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {eventTags.map((tag: string) => (
-                    <Link
-                      key={tag}
-                      href={`/dashboard/events?scope=all&tag=${encodeURIComponent(tag)}`}
-                      className="rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10px] font-black text-slate-300 hover:border-cyan-300/30 hover:text-cyan-200"
-                    >
-                      {tag}
-                    </Link>
-                  ))}
-                </div>
-              ) : null}
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-full bg-cyan-300/10 px-3 py-1.5 font-bold text-cyan-100">
-                  {metrics?.openTaskCount ?? 0} open tasks
+                {o.event?.title || "Untitled deployment"}
+                {o.event?.start_at &&
+                !o.event.title.includes(o.event.start_at.slice(0, 4))
+                  ? " · " + o.event.start_at.slice(0, 4)
+                  : ""}
+              </option>
+            ))}
+          </select>
+          <p className="ops-small">
+            {dates}
+            {official?.location || event?.location
+              ? " · " + (official?.location || event?.location)
+              : ""}
+          </p>
+          {metrics && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
+                <span className="capitalize">
+                  {prep?.status} · {event?.published ? "Published" : "Private"}
                 </span>
-                <span className="rounded-full bg-violet-400/10 px-3 py-1.5 font-bold text-violet-100">
-                  {event?.suiting_mode === "fullsuiting"
-                    ? "🐺 Fullsuiting"
-                    : event?.suiting_mode === "partialing"
-                      ? "🐾 Partialing"
-                      : "Not suiting"}
-                </span>
-                <span className="rounded-full bg-violet-400/10 px-3 py-1.5 font-bold text-violet-100">
-                  {packingSummary}
-                </span>
-                {hotel ? (
-                  <span className="rounded-full bg-pink-400/10 px-3 py-1.5 font-bold text-pink-100">
-                    {hotel.hotel_name}
-                  </span>
-                ) : null}
-                {metrics ? (
-                  <span className="rounded-full bg-amber-300/10 px-3 py-1.5 font-bold text-amber-100">
-                    {money(metrics.totalCostCents)} planned
-                  </span>
-                ) : null}
+                <strong className="text-dusk-aqua">{readiness}% ready</strong>
               </div>
-            </div>
-
-            <div className="text-right">
-              <div className="text-4xl font-black text-cyan-300">
-                {readiness}%
+              <div className="ops-progress">
+                <div style={{ width: readiness + "%" }} />
               </div>
-              <div className="text-[10px] font-black uppercase tracking-[.16em] text-slate-500">
-                Deployment ready
-              </div>
-            </div>
-          </div>
+            </>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {editionId && (
+            <DonkTossAction key={editionId} editionId={editionId} />
+          )}
+          <button
+            className="ops-quiet"
+            disabled={!summary}
+            onClick={() => setEditor({ mode: "event", record: event })}
+          >
+            Edit plan
+          </button>
+          <Link className="ops-quiet" href="/dashboard/events">
+            Events
+          </Link>
         </div>
       </header>
-
-      {error ? (
-        <div className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-200">
-          {error}
+      {error && (
+        <div className="ops-alert" role="alert">
+          {error}{" "}
+          <button
+            className="underline"
+            onClick={() => {
+              setError("");
+              refresh().catch((e) => {
+                setError(e.message);
+                setLoading(false);
+              });
+            }}
+          >
+            Reload
+          </button>
         </div>
-      ) : null}
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,.75fr)] lg:items-start">
-        <main className="grid gap-4">
-          {summary?.convention ? (
-            <div>
-              <ConventionInformation edition={summary.convention} />
-              <DirectoryFreshnessButton
-                seriesId={summary.convention.series_id}
-                onRefreshed={refresh}
-              />
-            </div>
-          ) : event?.event_type === "convention" ? (
-            <div className="rounded-xl border border-amber-400/20 p-4 text-sm text-amber-200">
-              Convention Information awaits official directory review. Your
-              personal plans remain available.{" "}
-              <Link
-                className="underline"
-                href="/dashboard/convention-directory"
+      )}
+      {summary && (
+        <>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+            {(
+              [
+                ["task", "Task"],
+                ["packing", "Pack"],
+                ["hotel", "Hotel"],
+                ["cost", "Cost"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                className="ops-quiet !gap-1 !px-1"
+                key={mode}
+                onClick={() => setEditor({ mode })}
               >
-                Open directory
-              </Link>
-            </div>
-          ) : null}
-
-          <DisclosureCard
-            title="Readiness"
-            summary={`${readiness}% ready · ${metrics?.openTaskCount ?? 0} open tasks`}
-            defaultOpen
-            actions={
-              <EditButton
-                onClick={() => setEditor({ mode: "readiness", record: prep })}
-              />
-            }
-          >
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl bg-white/[0.035] p-4">
-                <div className="text-3xl font-black text-cyan-300">
-                  {readiness}%
-                </div>
-                <div className="mt-1 text-xs text-slate-500">Ready</div>
-              </div>
-              <div className="rounded-2xl bg-white/[0.035] p-4">
-                <div className="text-3xl font-black text-white">
-                  {metrics?.openTaskCount ?? "—"}
-                </div>
-                <div className="mt-1 text-xs text-slate-500">Open tasks</div>
-              </div>
-              <div className="rounded-2xl bg-white/[0.035] p-4">
-                <div className="text-lg font-black text-white">
-                  {prep?.status ?? "planning"}
-                </div>
-                <div className="mt-1 text-xs text-slate-500">
-                  Deployment state
-                </div>
-              </div>
-            </div>
-          </DisclosureCard>
-
-          <DisclosureCard
-            title="Packing & Loadouts"
-            summary={packingSummary}
-            badge={
-              metrics?.packingTotal
-                ? `${Math.round(
-                    (metrics.packedCount / metrics.packingTotal) * 100,
-                  )}%`
-                : undefined
-            }
-            actions={
-              <EditButton
-                label="+ Add Item"
-                primary
-                onClick={() => setEditor({ mode: "packing", record: null })}
-              />
-            }
-          >
-            <div className="grid gap-2">
-              {(summary?.packing ?? []).map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 rounded-xl bg-white/[0.025] px-3 py-2.5 text-sm"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      patchQuick("packing", item.id, {
-                        packed: !item.packed,
-                      }).catch((e) => setError(e.message))
-                    }
-                    className={`h-5 w-5 rounded border ${
-                      item.packed
-                        ? "border-cyan-300 bg-cyan-300"
-                        : "border-white/20"
-                    }`}
-                    aria-label={item.packed ? "Mark unpacked" : "Mark packed"}
-                  />
-                  <span
-                    className={
-                      item.packed
-                        ? "min-w-0 flex-1 text-slate-500 line-through"
-                        : "min-w-0 flex-1 text-slate-200"
-                    }
+                <Plus size={16} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="ops-grid" key={selected}>
+            <div className="grid min-w-0 gap-3">
+              {(["task", "packing"] as const).map((kind) => {
+                const isTask = kind === "task";
+                const items = isTask ? summary.tasks : summary.packing;
+                return (
+                  <DisclosureCard
+                    key={kind}
+                    title={isTask ? "Tasks" : "Packing"}
+                    summary={isTask ? tasksSummary : packingSummary}
+                    defaultOpen={isTask}
                   >
-                    {item.label}
-                  </span>
-                  {item.quantity > 1 ? (
-                    <span className="text-xs text-slate-500">
-                      ×{item.quantity}
-                    </span>
-                  ) : null}
-                  <EditButton
-                    onClick={() => setEditor({ mode: "packing", record: item })}
-                  />
-                </div>
-              ))}
-              {!summary?.packing?.length ? (
-                <div className="text-sm text-slate-500">
-                  No packing items yet.
-                </div>
-              ) : null}
-            </div>
-          </DisclosureCard>
-
-          <DisclosureCard
-            title="Tasks & Subtasks"
-            summary={tasksSummary}
-            defaultOpen
-            actions={
-              <EditButton
-                label="+ Add Task"
-                primary
-                onClick={() => setEditor({ mode: "task", record: null })}
-              />
-            }
-          >
-            <div className="grid gap-2">
-              {(summary?.tasks ?? []).map((task) => (
-                <div
-                  key={task.id}
-                  className="flex items-start gap-3 rounded-xl bg-white/[0.025] px-3 py-3"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      patchQuick("task", task.id, {
-                        status: completedTask(task.status) ? "todo" : "done",
-                      }).catch((e) => setError(e.message))
-                    }
-                    className={`mt-0.5 h-5 w-5 shrink-0 rounded border ${
-                      completedTask(task.status)
-                        ? "border-cyan-300 bg-cyan-300"
-                        : "border-white/20"
-                    }`}
-                    aria-label={
-                      completedTask(task.status)
-                        ? "Mark incomplete"
-                        : "Mark done"
-                    }
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className={`text-sm font-bold ${
-                        completedTask(task.status)
-                          ? "text-slate-500 line-through"
-                          : "text-slate-200"
-                      }`}
+                    <div className="divide-y divide-white/10">
+                      {items.map((item) => {
+                        const complete = isTask
+                          ? completedTask(item.status)
+                          : item.packed;
+                        const label = isTask ? item.title : item.label;
+                        return (
+                          <div
+                            className="flex items-center gap-2"
+                            key={item.id}
+                          >
+                            <button
+                              type="button"
+                              className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left"
+                              disabled={saving}
+                              aria-label={
+                                isTask
+                                  ? complete
+                                    ? "Mark incomplete"
+                                    : "Mark done"
+                                  : complete
+                                    ? "Mark unpacked"
+                                    : "Mark packed"
+                              }
+                              aria-description={label}
+                              aria-pressed={complete}
+                              onClick={() =>
+                                patchQuick(
+                                  kind,
+                                  item.id,
+                                  isTask
+                                    ? { status: complete ? "todo" : "done" }
+                                    : { packed: !complete },
+                                ).catch((e) => setError(e.message))
+                              }
+                            >
+                              <span
+                                className={
+                                  complete
+                                    ? "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-dusk-aqua text-slate-950"
+                                    : "h-6 w-6 shrink-0 rounded-full border-2 border-slate-400"
+                                }
+                              >
+                                {complete && <Check size={17} />}
+                              </span>
+                              <span className="min-w-0 break-words">
+                                <span
+                                  className={
+                                    complete
+                                      ? "text-slate-400 line-through"
+                                      : "font-medium"
+                                  }
+                                >
+                                  {label}
+                                  {!isTask && item.quantity > 1
+                                    ? " × " + item.quantity
+                                    : ""}
+                                </span>
+                                {item.status === "skipped" ? (
+                                  <span className="ops-small block">
+                                    Skipped
+                                  </span>
+                                ) : (
+                                  item.due_at && (
+                                    <span className="ops-small block">
+                                      Due {niceDate(item.due_at)}
+                                    </span>
+                                  )
+                                )}
+                              </span>
+                            </button>
+                            <EditButton
+                              onClick={() =>
+                                setEditor({ mode: kind, record: item })
+                              }
+                            />
+                          </div>
+                        );
+                      })}
+                      {!items.length && (
+                        <p className="ops-small pb-2">
+                          {isTask ? "No tasks yet." : "Nothing to pack yet."}
+                        </p>
+                      )}
+                    </div>
+                    {items.length > 4 && (
+                      <button
+                        className="ops-quiet mt-2 w-full"
+                        onClick={() => setEditor({ mode: kind })}
+                      >
+                        {isTask ? "+ Add Task" : "+ Add Item"}
+                      </button>
+                    )}
+                  </DisclosureCard>
+                );
+              })}
+              <DisclosureCard
+                title="Plan details"
+                summary={
+                  event?.suiting_mode?.replaceAll("_", " ") || "Overview"
+                }
+              >
+                <div className="flex flex-wrap gap-2">
+                  {eventTags.map((t: string) => (
+                    <Link
+                      key={t}
+                      className="ops-quiet"
+                      href={
+                        "/dashboard/events?scope=all&tag=" +
+                        encodeURIComponent(t)
+                      }
                     >
-                      {task.title}
-                    </div>
-                    {task.due_at ? (
-                      <div className="mt-1 text-xs text-slate-500">
-                        Due {niceDate(task.due_at)}
-                      </div>
-                    ) : null}
-                  </div>
-                  <EditButton
-                    onClick={() => setEditor({ mode: "task", record: task })}
-                  />
+                      {t}
+                    </Link>
+                  ))}
+                  <Link href="/dashboard/media" className="ops-quiet">
+                    Media Library
+                  </Link>
+                  <a href="#alpha8-chaos" className="ops-quiet">
+                    Ask Chaos
+                  </a>
+                  <a href="#alpha8-next-stop" className="ops-quiet">
+                    Share card
+                  </a>
                 </div>
-              ))}
-              {!summary?.tasks?.length ? (
-                <div className="text-sm text-slate-500">No prep tasks yet.</div>
-              ) : null}
-            </div>
-          </DisclosureCard>
-
-          <DisclosureCard
-            title="Travel, Hotel & Badge"
-            summary={travelSummary}
-            defaultOpen
-            actions={
-              <>
-                <EditButton
-                  label="+ Hotel"
-                  onClick={() => setEditor({ mode: "hotel", record: null })}
-                />
-                <EditButton
-                  label="+ Travel"
-                  onClick={() => setEditor({ mode: "travel", record: null })}
-                />
-                <EditButton
-                  label="+ Badge"
-                  onClick={() =>
-                    setEditor({ mode: "registration", record: null })
-                  }
-                />
-              </>
-            }
-          >
-            <div className="grid gap-3">
-              {(summary?.hotels ?? []).map((row) => (
-                <div
-                  key={row.id}
-                  className="flex items-start gap-3 rounded-2xl bg-white/[0.03] p-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-black uppercase tracking-[.16em] text-pink-300">
-                      Hotel
-                    </div>
-                    <div className="mt-2 text-base font-black text-white">
-                      {row.hotel_name}
-                    </div>
-                    <div className="mt-1 text-xs leading-5 text-slate-400">
-                      {row.checkin_at
-                        ? `${niceDate(row.checkin_at)} → ${niceDate(
-                            row.checkout_at,
-                          )}`
-                        : "Dates not set"}
-                      {row.cost_cents ? ` · ${money(row.cost_cents)}` : ""}
-                    </div>
+                {summary.convention ? (
+                  <div className="mt-3 grid gap-2">
+                    <ConventionInformation edition={summary.convention} />
+                    <DirectoryFreshnessButton
+                      seriesId={summary.convention.series_id}
+                      onRefreshed={refresh}
+                    />
                   </div>
-                  <EditButton
-                    onClick={() => setEditor({ mode: "hotel", record: row })}
-                  />
-                </div>
-              ))}
-
-              {(summary?.registrations ?? []).map((row) => (
-                <div
-                  key={row.id}
-                  className="flex items-start gap-3 rounded-2xl bg-white/[0.03] p-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-black uppercase tracking-[.16em] text-violet-300">
-                      Badge
-                    </div>
-                    <div className="mt-2 text-base font-black text-white">
-                      {row.badge_name}
-                    </div>
-                    <div className="mt-1 text-xs text-slate-400">
-                      {row.status}
-                      {row.cost_cents ? ` · ${money(row.cost_cents)}` : ""}
-                    </div>
-                  </div>
+                ) : (
+                  event?.event_type === "convention" && (
+                    <p className="ops-small mt-3">Directory review pending.</p>
+                  )
+                )}
+              </DisclosureCard>
+              <DisclosureCard
+                title="Readiness"
+                summary={`${readiness}% ready · ${metrics?.openTaskCount ?? 0} open tasks`}
+                actions={
                   <EditButton
                     onClick={() =>
-                      setEditor({ mode: "registration", record: row })
+                      setEditor({ mode: "readiness", record: prep })
                     }
                   />
-                </div>
-              ))}
-
-              {(summary?.travel ?? []).map((segment) => (
-                <div
-                  key={segment.id}
-                  className="flex items-start gap-3 rounded-xl bg-white/[0.025] p-3 text-sm text-slate-300"
-                >
-                  <div className="min-w-0 flex-1">
-                    <strong className="text-white">{segment.kind}</strong>
-                    {segment.provider ? ` · ${segment.provider}` : ""}
-                    {segment.origin || segment.destination
-                      ? ` · ${segment.origin ?? "?"} → ${
-                          segment.destination ?? "?"
-                        }`
-                      : ""}
+                }
+              >
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-2xl bg-white/[0.035] p-4">
+                    <div className="text-3xl font-black text-cyan-300">
+                      {readiness}%
+                    </div>
+                    <div className="mt-1 text-xs text-slate-500">Ready</div>
                   </div>
-                  <EditButton
-                    onClick={() =>
-                      setEditor({ mode: "travel", record: segment })
-                    }
-                  />
-                </div>
-              ))}
-
-              {!summary?.hotels?.length &&
-              !summary?.travel?.length &&
-              !summary?.registrations?.length ? (
-                <div className="text-sm text-slate-500">
-                  No travel, hotel, or badge records yet.
-                </div>
-              ) : null}
-            </div>
-          </DisclosureCard>
-
-          <DisclosureCard
-            title="Schedule & Appearances"
-            summary={`${summary?.subEvents?.length ?? 0} schedule items · ${metrics?.publicSubEventCount ?? 0} public appearances`}
-            defaultOpen
-          >
-            <Alpha9SubEventsCard
-              conPrepId={selected}
-              eventSuitingMode={event?.suiting_mode ?? "not_suiting"}
-              subEvents={summary?.subEvents ?? []}
-              onChanged={refresh}
-            />
-          </DisclosureCard>
-
-          <DisclosureCard
-            title="Where to Find Dusk"
-            summary={`${summary?.whereToFind?.publicLines?.length ?? 0} public details · also feeds Next Stop`}
-            defaultOpen
-          >
-            <Alpha31WhereToFindDuskCard
-              conPrepId={selected}
-              eventId={event?.id}
-              whereToFind={summary?.whereToFind}
-              onChanged={refresh}
-            />
-          </DisclosureCard>
-
-          <DisclosureCard
-            title="Budget & Costs"
-            summary={
-              metrics
-                ? `${money(metrics.budgetedCostCents)} budgeted · ${money(
-                    metrics.paidCostCents,
-                  )} paid · ${money(metrics.unbudgetedCostCents)} unbudgeted`
-                : "Loading costs…"
-            }
-            actions={
-              <EditButton
-                label="+ Add Budget Item"
-                primary
-                onClick={() => setEditor({ mode: "cost", record: null })}
-              />
-            }
-          >
-            <div className="grid gap-2">
-              {(summary?.costs ?? []).map((cost) => (
-                <div
-                  key={cost.id}
-                  className="flex items-center gap-3 rounded-xl bg-white/[0.025] px-3 py-3 text-sm"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-white">
-                      {cost.description || cost.vendor || cost.category}
+                  <div className="rounded-2xl bg-white/[0.035] p-4">
+                    <div className="text-3xl font-black text-white">
+                      {metrics?.openTaskCount ?? "—"}
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
-                      {cost.category} · {cost.cost_status}
+                      Open tasks
                     </div>
                   </div>
-                  <div className="font-black text-amber-200">
-                    {money(cost.amount_cents)}
+                  <div className="rounded-2xl bg-white/[0.035] p-4">
+                    <div className="text-lg font-black text-white">
+                      {prep?.status ?? "planning"}
+                    </div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      Deployment state
+                    </div>
                   </div>
+                </div>
+              </DisclosureCard>
+
+              <DisclosureCard
+                title="Travel, Hotel & Badge"
+                summary={travelSummary}
+                actions={
+                  <>
+                    <EditButton
+                      label="+ Hotel"
+                      onClick={() => setEditor({ mode: "hotel", record: null })}
+                    />
+                    <EditButton
+                      label="+ Travel"
+                      onClick={() =>
+                        setEditor({ mode: "travel", record: null })
+                      }
+                    />
+                    <EditButton
+                      label="+ Badge"
+                      onClick={() =>
+                        setEditor({ mode: "registration", record: null })
+                      }
+                    />
+                  </>
+                }
+              >
+                <div className="grid gap-3">
+                  {(summary?.hotels ?? []).map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex items-start gap-3 rounded-2xl bg-white/[0.03] p-4"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-black uppercase tracking-[.16em] text-pink-300">
+                          Hotel
+                        </div>
+                        <div className="mt-2 text-base font-black text-white">
+                          {row.hotel_name}
+                        </div>
+                        <div className="mt-1 text-xs leading-5 text-slate-400">
+                          {row.checkin_at
+                            ? `${niceDate(row.checkin_at)} → ${niceDate(
+                                row.checkout_at,
+                              )}`
+                            : "Dates not set"}
+                          {row.cost_cents ? ` · ${money(row.cost_cents)}` : ""}
+                        </div>
+                      </div>
+                      <EditButton
+                        onClick={() =>
+                          setEditor({ mode: "hotel", record: row })
+                        }
+                      />
+                    </div>
+                  ))}
+
+                  {(summary?.registrations ?? []).map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex items-start gap-3 rounded-2xl bg-white/[0.03] p-4"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-black uppercase tracking-[.16em] text-violet-300">
+                          Badge
+                        </div>
+                        <div className="mt-2 text-base font-black text-white">
+                          {row.badge_name}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-400">
+                          {row.status}
+                          {row.cost_cents ? ` · ${money(row.cost_cents)}` : ""}
+                        </div>
+                      </div>
+                      <EditButton
+                        onClick={() =>
+                          setEditor({ mode: "registration", record: row })
+                        }
+                      />
+                    </div>
+                  ))}
+
+                  {(summary?.travel ?? []).map((segment) => (
+                    <div
+                      key={segment.id}
+                      className="flex items-start gap-3 rounded-xl bg-white/[0.025] p-3 text-sm text-slate-300"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <strong className="text-white">{segment.kind}</strong>
+                        {segment.provider ? ` · ${segment.provider}` : ""}
+                        {segment.origin || segment.destination
+                          ? ` · ${segment.origin ?? "?"} → ${
+                              segment.destination ?? "?"
+                            }`
+                          : ""}
+                      </div>
+                      <EditButton
+                        onClick={() =>
+                          setEditor({ mode: "travel", record: segment })
+                        }
+                      />
+                    </div>
+                  ))}
+
+                  {!summary?.hotels?.length &&
+                  !summary?.travel?.length &&
+                  !summary?.registrations?.length ? (
+                    <div className="text-sm text-slate-500">
+                      No travel, hotel, or badge records yet.
+                    </div>
+                  ) : null}
+                </div>
+              </DisclosureCard>
+
+              <DisclosureCard
+                title="Schedule & Appearances"
+                summary={`${summary?.subEvents?.length ?? 0} schedule items · ${metrics?.publicSubEventCount ?? 0} public appearances`}
+              >
+                <Alpha9SubEventsCard
+                  conPrepId={selected}
+                  eventSuitingMode={event?.suiting_mode ?? "not_suiting"}
+                  subEvents={summary?.subEvents ?? []}
+                  onChanged={refresh}
+                />
+              </DisclosureCard>
+
+              <DisclosureCard
+                title="Where to Find Dusk"
+                summary={`${summary?.whereToFind?.publicLines?.length ?? 0} public details · also feeds Next Stop`}
+              >
+                <Alpha31WhereToFindDuskCard
+                  conPrepId={selected}
+                  eventId={event?.id}
+                  whereToFind={summary?.whereToFind}
+                  onChanged={refresh}
+                />
+              </DisclosureCard>
+
+              <DisclosureCard
+                title="Budget & Costs"
+                summary={
+                  metrics
+                    ? `${money(metrics.budgetedCostCents)} budgeted · ${money(
+                        metrics.paidCostCents,
+                      )} paid · ${money(metrics.unbudgetedCostCents)} unbudgeted`
+                    : "Loading costs…"
+                }
+                actions={
                   <EditButton
-                    onClick={() => setEditor({ mode: "cost", record: cost })}
+                    label="+ Add Budget Item"
+                    primary
+                    onClick={() => setEditor({ mode: "cost", record: null })}
                   />
+                }
+              >
+                <div className="grid gap-2">
+                  {(summary?.costs ?? []).map((cost) => (
+                    <div
+                      key={cost.id}
+                      className="flex items-center gap-3 rounded-xl bg-white/[0.025] px-3 py-3 text-sm"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-white">
+                          {cost.description || cost.vendor || cost.category}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {cost.category} · {cost.cost_status}
+                        </div>
+                      </div>
+                      <div className="font-black text-amber-200">
+                        {money(cost.amount_cents)}
+                      </div>
+                      <EditButton
+                        onClick={() =>
+                          setEditor({ mode: "cost", record: cost })
+                        }
+                      />
+                    </div>
+                  ))}
+                  {!summary?.costs?.length ? (
+                    <div className="text-sm text-slate-500">
+                      No budget items yet. Use “Add Budget Item” to start a
+                      plan.
+                    </div>
+                  ) : null}
                 </div>
-              ))}
-              {!summary?.costs?.length ? (
-                <div className="text-sm text-slate-500">
-                  No budget items yet. Use “Add Budget Item” to start a plan.
-                </div>
-              ) : null}
-            </div>
-          </DisclosureCard>
+              </DisclosureCard>
 
-          <DisclosureCard
-            title="Event Notes & Programming"
-            summary={event?.appearance_mode || prep?.notes || "No notes added"}
-            actions={
-              <EditButton
-                onClick={() => setEditor({ mode: "event", record: event })}
-              />
-            }
-          >
-            <div className="grid gap-4 text-sm leading-6 text-slate-300">
-              {event?.appearance_mode ? (
-                <div>
-                  <span className="font-black text-cyan-300">Appearance:</span>{" "}
-                  {event.appearance_mode}
+              <DisclosureCard
+                title="Event Notes & Programming"
+                summary={
+                  event?.appearance_mode || prep?.notes || "No notes added"
+                }
+                actions={
+                  <EditButton
+                    onClick={() => setEditor({ mode: "event", record: event })}
+                  />
+                }
+              >
+                <div className="grid gap-4 text-sm leading-6 text-slate-300">
+                  {event?.appearance_mode ? (
+                    <div>
+                      <span className="font-black text-cyan-300">
+                        Appearance:
+                      </span>{" "}
+                      {event.appearance_mode}
+                    </div>
+                  ) : null}
+                  {prep?.notes ? (
+                    <div>
+                      <span className="font-black text-cyan-300">
+                        Prep notes:
+                      </span>
+                      <div className="mt-1 whitespace-pre-wrap">
+                        {prep.notes}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              {prep?.notes ? (
-                <div>
-                  <span className="font-black text-cyan-300">Prep notes:</span>
-                  <div className="mt-1 whitespace-pre-wrap">{prep.notes}</div>
-                </div>
-              ) : null}
+              </DisclosureCard>
             </div>
-          </DisclosureCard>
-        </main>
 
-        <aside className="grid gap-4 lg:sticky lg:top-4">
-          <div className="rounded-3xl border border-white/10 bg-[#0c1727] p-5">
-            <Alpha8ChaosCard conPrepId={selected} onChanged={refresh} />
+            <aside className="grid min-w-0 gap-4">
+              <div className="rounded-3xl border border-white/10 bg-[#0c1727] p-5">
+                <Alpha8ChaosCard conPrepId={selected} onChanged={refresh} />
+              </div>
+
+              {event?.id ? (
+                <div className="rounded-3xl border border-white/10 bg-[#0c1727] p-5">
+                  <Alpha8NextStopCard eventId={event.id} />
+                </div>
+              ) : null}
+            </aside>
           </div>
-
-          {event?.id ? (
-            <div className="rounded-3xl border border-white/10 bg-[#0c1727] p-5">
-              <Alpha8NextStopCard eventId={event.id} />
-            </div>
-          ) : null}
-
-          <div className="rounded-3xl border border-white/10 bg-[#0c1727] p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-black text-white">Quick details</div>
-              <EditButton
-                onClick={() => setEditor({ mode: "readiness", record: prep })}
-              />
-            </div>
-            <dl className="mt-3 grid gap-3 text-xs">
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Lifecycle</dt>
-                <dd className="font-bold text-slate-200">
-                  {prep?.status ?? currentOption.status}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Dates</dt>
-                <dd className="text-right font-bold text-slate-200">
-                  {dateRange(event?.start_at, event?.end_at)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Location</dt>
-                <dd className="text-right font-bold text-slate-200">
-                  {event?.location ?? "TBA"}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Packing</dt>
-                <dd className="font-bold text-slate-200">{packingSummary}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Budget</dt>
-                <dd className="font-bold text-slate-200">
-                  {metrics ? money(metrics.totalCostCents) : "—"}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </aside>
+        </>
+      )}
+      <div className="sr-only" role="status">
+        {notice}
       </div>
-
       {loading ? (
-        <div className="fixed bottom-5 right-5 rounded-full border border-white/10 bg-[#07101b]/95 px-4 py-2 text-xs font-bold text-slate-300 shadow-2xl backdrop-blur">
+        <div className="fixed bottom-24 right-5 rounded-full border border-white/10 bg-[#07101b]/95 px-4 py-2 text-xs font-bold text-slate-300 shadow-2xl backdrop-blur">
           Updating workspace…
         </div>
       ) : null}
@@ -866,20 +889,13 @@ export function Alpha8ConventionWorkspace() {
           mode={editor.mode}
           record={editor.record ?? null}
           tasks={summary?.tasks ?? []}
+          hotels={summary?.convention?.hotels}
           onClose={() => setEditor(null)}
           onSaved={refresh}
         />
       ) : null}
 
-      {addDeployment ? (
-        <Alpha8AddDeploymentSheet
-          onClose={() => setAddDeployment(false)}
-          onCreated={async (prepId) => {
-            await loadOptions(prepId);
-            setSelected(prepId);
-          }}
-        />
-      ) : null}
+      {finder}
     </section>
   );
 }

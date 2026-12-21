@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { WorkspaceSheet } from "@/components/alpha8/WorkspaceSheet";
+import { Alpha8AddDeploymentSheet } from "@/components/alpha8/Alpha8AddDeploymentSheet";
 import { PastEventSheet } from "./PastEventSheet";
 
 type Scope = "upcoming" | "past" | "all";
@@ -107,23 +107,16 @@ export function UnifiedEventsPage() {
     <main className="mx-auto grid w-full max-w-7xl gap-6 p-5 md:p-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-xs font-black uppercase tracking-[.2em] text-cyan-300">
-            Dusk Induskries
-          </div>
-          <h1 className="mt-1 text-3xl font-black text-white">Events</h1>
-          <p className="mt-2 max-w-3xl text-sm text-slate-400">
-            One event lifecycle: upcoming events open in Deployment Ops; past
-            events become Case Studies in Chaos.
-          </p>
+          <h1>Events</h1>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setAddChoice(true)}
-          className="rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950"
-        >
-          + Add Event
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className="ops-quiet" onClick={() => setAddPast(true)}>
+            Add past event
+          </button>
+          <button className="ops-main" onClick={() => setAddChoice(true)}>
+            Find a convention
+          </button>
+        </div>
       </header>
 
       <section className="grid gap-4 rounded-3xl border border-white/10 bg-[#0c1727] p-4 md:p-5">
@@ -151,7 +144,7 @@ export function UnifiedEventsPage() {
           />
         </div>
 
-        {(tag || knownTags.length) ? (
+        {tag || knownTags.length ? (
           <div className="flex flex-wrap gap-1.5">
             {tag ? (
               <button
@@ -282,56 +275,12 @@ export function UnifiedEventsPage() {
         </div>
       ) : null}
 
-      {addChoice ? (
-        <WorkspaceSheet
-          title="Add Event"
-          subtitle="Choose the workflow that matches where the event is in its lifecycle."
+      {addChoice && (
+        <Alpha8AddDeploymentSheet
           onClose={() => setAddChoice(false)}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => {
-                setAddChoice(false);
-                router.push("/dashboard/con-prep?add=1");
-              }}
-              className="rounded-3xl border border-cyan-300/20 bg-cyan-300/[0.06] p-5 text-left"
-            >
-              <div className="text-xs font-black uppercase tracking-[.16em] text-cyan-300">
-                Upcoming
-              </div>
-              <div className="mt-2 text-lg font-black text-white">
-                Upcoming Deployment
-              </div>
-              <div className="mt-2 text-sm leading-6 text-slate-400">
-                Search the convention, create its Ops workspace, then plan
-                packing, travel, schedule, budget, reminders, and Next Stop.
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setAddChoice(false);
-                setAddPast(true);
-              }}
-              className="rounded-3xl border border-violet-300/20 bg-violet-400/[0.06] p-5 text-left"
-            >
-              <div className="text-xs font-black uppercase tracking-[.16em] text-violet-300">
-                Retroactive
-              </div>
-              <div className="mt-2 text-lg font-black text-white">
-                Past Event
-              </div>
-              <div className="mt-2 text-sm leading-6 text-slate-400">
-                Add something that already happened and go straight into its
-                Case Study and Media workspace.
-              </div>
-            </button>
-          </div>
-        </WorkspaceSheet>
-      ) : null}
-
+          onCreated={(id) => router.push("/dashboard/con-prep?prep=" + id)}
+        />
+      )}
       {addPast ? <PastEventSheet onClose={() => setAddPast(false)} /> : null}
     </main>
   );

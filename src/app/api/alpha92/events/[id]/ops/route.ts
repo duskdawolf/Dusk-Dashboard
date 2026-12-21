@@ -1,8 +1,6 @@
+import { requirePlanner } from "@/lib/deployments/activation";
 import { NextResponse } from "next/server";
-import {
-  alpha7ErrorResponse,
-  requireAlpha7Admin,
-} from "@/lib/alpha7/auth";
+import { alpha7ErrorResponse } from "@/lib/alpha7/auth";
 import {
   ensureConPrep,
   eventIsPast,
@@ -14,7 +12,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireAlpha7Admin();
+    const user = await requirePlanner();
     const { id } = await context.params;
     const event = await requireOwnedEvent(id, user.id);
 

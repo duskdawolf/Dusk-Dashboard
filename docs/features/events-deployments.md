@@ -1,5 +1,7 @@
 # Events and deployments
 
+See [P1 mobile operations](one-handed-ops.md) for the current dashboard, convention finder, activation and retry behavior. Earlier form and navigation descriptions below document the Alpha baseline.
+
 This records current Alpha v31.2 source behavior, not proof of hosted activation. See [Convention Directory](convention-directory.md) for official selection, legacy review, refresh and public information.
 
 ## Names and entry points

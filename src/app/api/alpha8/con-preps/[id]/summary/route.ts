@@ -1,6 +1,7 @@
+import { requirePlanner } from "@/lib/deployments/activation";
 import { getPublicEdition } from "@/lib/convention-directory/server";
 import { NextResponse } from "next/server";
-import { alpha7ErrorResponse, requireAlpha7Admin } from "@/lib/alpha7/auth";
+import { alpha7ErrorResponse } from "@/lib/alpha7/auth";
 import { createAlpha7SupabaseAdmin } from "@/lib/alpha7/supabase-admin";
 import { buildWhereToFindDusk } from "@/lib/alpha31/where-to-find-dusk";
 
@@ -9,7 +10,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireAlpha7Admin();
+    const user = await requirePlanner();
     const { id } = await context.params;
     const supabase = createAlpha7SupabaseAdmin();
 
@@ -85,6 +86,8 @@ export async function GET(
       if (result.error) throw result.error;
     }
 
+    if (eventRes.data?.owner_user_id && eventRes.data.owner_user_id !== user.id)
+      throw new Error("FORBIDDEN");
     const packing = packingRes.data ?? [];
     const tasks = taskRes.data ?? [];
     const hotels = hotelRes.data ?? [];

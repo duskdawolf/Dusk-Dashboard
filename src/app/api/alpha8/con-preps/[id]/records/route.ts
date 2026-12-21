@@ -1,8 +1,6 @@
+import { requirePlanner } from "@/lib/deployments/activation";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  alpha7ErrorResponse,
-  requireAlpha7Admin,
-} from "@/lib/alpha7/auth";
+import { alpha7ErrorResponse } from "@/lib/alpha7/auth";
 import {
   WORKSPACE_RESOURCES,
   createWorkspaceRecord,
@@ -23,7 +21,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireAlpha7Admin();
+    const user = await requirePlanner();
     const { id } = await context.params;
     const body = await request.json();
 
@@ -50,7 +48,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireAlpha7Admin();
+    const user = await requirePlanner();
     const { id } = await context.params;
     const body = await request.json();
 
@@ -78,7 +76,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireAlpha7Admin();
+    const user = await requirePlanner();
     const { id } = await context.params;
     const body = await request.json();
 

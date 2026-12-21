@@ -34,6 +34,9 @@ def run(sql, users, protected):
     def personal():
         return sql(old + "events q;" + old + "con_preps q;")
 
+    # Bind the seeded operator's events to the actual disposable Auth user.
+    # A null legacy prep owner no longer grants access to someone else's event.
+    sql(f"update events set owner_user_id='{users[0]['id']}' where owner_user_id='00000000-0000-4000-8000-000000000001'")
     before = personal()
     sql(
         "update convention_editions set verification_status='official',verified_at=now(),website_url='https://example.invalid' where id='"

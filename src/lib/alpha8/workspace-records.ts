@@ -33,6 +33,7 @@ const CONFIG = {
     allowed: [
       "title",
       "task_type",
+      "status",
       "due_at",
       "duration_minutes",
       "notes",
@@ -139,6 +140,17 @@ function cleanValues(
   resource: WorkspaceResource,
   values: Record<string, unknown>,
 ) {
+  if (!values || typeof values !== "object" || Array.isArray(values))
+    throw new Error("Invalid record");
+  if (
+    resource === "task" &&
+    "status" in values &&
+    !["todo", "scheduled", "doing", "done", "skipped"].includes(
+      values.status as string,
+    )
+  ) {
+    throw new Error("Invalid task status");
+  }
   const allowed = new Set(CONFIG[resource].allowed);
   return Object.fromEntries(
     Object.entries(values).filter(
@@ -160,6 +172,14 @@ async function ownedPrep(conPrepId: string, userId: string) {
     throw new Error("FORBIDDEN");
   }
 
+  const { data: event, error: eventError } = await supabase
+    .from("events")
+    .select("owner_user_id")
+    .eq("id", data.event_id)
+    .single();
+  if (eventError) throw eventError;
+  if (event.owner_user_id && event.owner_user_id !== userId)
+    throw new Error("FORBIDDEN");
   return data;
 }
 

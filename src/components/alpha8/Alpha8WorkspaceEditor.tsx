@@ -23,6 +23,7 @@ type Props = {
   onClose: () => void;
   onSaved: () => Promise<void> | void;
   tasks?: any[];
+  hotels?: PublicEdition["hotels"];
 };
 
 function localDateTime(value?: string | null) {
@@ -146,6 +147,8 @@ export function Alpha8WorkspaceEditor(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const creating = !props.record;
+  const [hotel, setHotel] = useState("");
+  const selectedHotel = props.hotels?.find((h) => h.source_key === hotel);
 
   const resource = useMemo(() => {
     if (props.mode === "readiness") return "prep";
@@ -344,82 +347,94 @@ export function Alpha8WorkspaceEditor(props: Props) {
   return (
     <WorkspaceSheet
       title={`${creating && !["event", "readiness"].includes(props.mode) ? "Add " : ""}${modeTitle[props.mode]}`}
-      subtitle="Changes save directly to Convention Ops."
+      guardEdits
+      busy={busy}
       onClose={props.onClose}
     >
       <form onSubmit={submit} className="grid gap-4">
         {props.mode === "event" ? (
           <>
-            <Field
-              label="Event name"
-              name="title"
-              required
-              defaultValue={record.title}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Starts"
-                name="start_at"
-                type="datetime-local"
-                required
-                defaultValue={localDateTime(record.start_at)}
-              />
-              <Field
-                label="Ends"
-                name="end_at"
-                type="datetime-local"
-                defaultValue={localDateTime(record.end_at)}
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Location"
-                name="location"
-                defaultValue={record.location}
-              />
-              <Field
-                label="State code"
-                name="state_code"
-                defaultValue={record.state_code}
-                placeholder="CT"
-              />
-            </div>
-            <label className="grid gap-2">
-              Event type
-              <select
-                className="rounded-xl border border-white/10 bg-[#07101b] p-3"
-                value={eventType}
-                onChange={(e) => setEventType(e.target.value)}
-              >
-                <option value="convention">Convention</option>
-                <option value="public">Other Event</option>
-                <option value="meetup">Meetup</option>
-                <option value="hosting">Hosting</option>
-              </select>
-            </label>
-            {eventType === "convention" ? (
-              <>
-                {record.convention_edition_id ? (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={changeEdition}
-                      onChange={(e) => setChangeEdition(e.target.checked)}
-                    />{" "}
-                    Change linked Convention Edition
-                  </label>
+            <details
+              open={eventType !== "convention"}
+              className="rounded-xl bg-white/5 px-3"
+            >
+              <summary className="py-3 font-semibold text-dusk-aqua">
+                Deployment details
+              </summary>
+              <div className="grid gap-4 pb-3">
+                {" "}
+                <Field
+                  label="Event name"
+                  name="title"
+                  required
+                  defaultValue={record.title}
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Starts"
+                    name="start_at"
+                    type="datetime-local"
+                    required
+                    defaultValue={localDateTime(record.start_at)}
+                  />
+                  <Field
+                    label="Ends"
+                    name="end_at"
+                    type="datetime-local"
+                    defaultValue={localDateTime(record.end_at)}
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Location"
+                    name="location"
+                    defaultValue={record.location}
+                  />
+                  <Field
+                    label="State code"
+                    name="state_code"
+                    defaultValue={record.state_code}
+                    placeholder="CT"
+                  />
+                </div>
+                <label className="grid gap-2">
+                  Event type
+                  <select
+                    className="rounded-xl border border-white/10 bg-[#07101b] p-3"
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value)}
+                  >
+                    <option value="convention">Convention</option>
+                    <option value="public">Other Event</option>
+                    <option value="meetup">Meetup</option>
+                    <option value="hosting">Hosting</option>
+                  </select>
+                </label>
+                {eventType === "convention" ? (
+                  <>
+                    {record.convention_edition_id ? (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={changeEdition}
+                          onChange={(e) => setChangeEdition(e.target.checked)}
+                        />{" "}
+                        Change linked Convention Edition
+                      </label>
+                    ) : null}
+                    {!record.convention_edition_id || changeEdition ? (
+                      <EditionPicker selected={edition} onSelect={setEdition} />
+                    ) : (
+                      <p className="text-xs text-slate-400">
+                        Existing directory reference is preserved. Fields here
+                        describe your deployment; official convention facts are
+                        read-only.
+                      </p>
+                    )}
+                  </>
                 ) : null}
-                {!record.convention_edition_id || changeEdition ? (
-                  <EditionPicker selected={edition} onSelect={setEdition} />
-                ) : (
-                  <p className="text-xs text-slate-400">
-                    Existing directory reference is preserved. Fields here
-                    describe your deployment; official convention facts are
-                    read-only.
-                  </p>
-                )}
-              </>
-            ) : null}
+              </div>
+            </details>
             <TagInput
               name="tags"
               defaultTags={
@@ -467,9 +482,8 @@ export function Alpha8WorkspaceEditor(props: Props) {
         {props.mode === "readiness" ? (
           <>
             <div className="rounded-2xl border border-cyan-300/10 bg-cyan-300/[0.04] p-4 text-sm leading-6 text-slate-300">
-              Status and readiness are automatic in Alpha v31. Readiness is 55%
-              tasks, 35% budget, and 10% packing. Deployment state moves
-              automatically from Planning → Packing → Traveling → Completed.
+              Readiness updates automatically from tasks (55%), packing (10%)
+              and budget (35%).
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
@@ -509,44 +523,51 @@ export function Alpha8WorkspaceEditor(props: Props) {
               required
               defaultValue={record.label}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field
-                label="Category"
-                name="category"
-                defaultValue={record.category ?? "general"}
-              />
-              <Field
-                label="Quantity"
-                name="quantity"
-                type="number"
-                defaultValue={record.quantity ?? 1}
-              />
-              <Field
-                label="Sort order"
-                name="sort_order"
-                type="number"
-                defaultValue={record.sort_order ?? 0}
-              />
-            </div>
-            <div className="flex flex-wrap gap-5 text-sm text-slate-300">
-              <label className="flex items-center gap-2">
-                <input
-                  name="packed"
-                  type="checkbox"
-                  defaultChecked={Boolean(record.packed)}
-                />{" "}
-                Packed
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  name="required"
-                  type="checkbox"
-                  defaultChecked={Boolean(record.required)}
-                />{" "}
-                Required
-              </label>
-            </div>
-            <Area label="Notes" name="notes" defaultValue={record.notes} />
+            <details open={!creating} className="rounded-xl bg-white/5 px-3">
+              <summary className="py-3 font-semibold text-dusk-aqua">
+                Details
+              </summary>
+              <div className="grid gap-4 pb-3">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field
+                    label="Category"
+                    name="category"
+                    defaultValue={record.category ?? "general"}
+                  />
+                  <Field
+                    label="Quantity"
+                    name="quantity"
+                    type="number"
+                    defaultValue={record.quantity ?? 1}
+                  />
+                  <Field
+                    label="Sort order"
+                    name="sort_order"
+                    type="number"
+                    defaultValue={record.sort_order ?? 0}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-5 text-sm text-slate-300">
+                  <label className="flex items-center gap-2">
+                    <input
+                      name="packed"
+                      type="checkbox"
+                      defaultChecked={Boolean(record.packed)}
+                    />{" "}
+                    Packed
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      name="required"
+                      type="checkbox"
+                      defaultChecked={Boolean(record.required)}
+                    />{" "}
+                    Required
+                  </label>
+                </div>
+                <Area label="Notes" name="notes" defaultValue={record.notes} />
+              </div>
+            </details>{" "}
           </>
         ) : null}
 
@@ -558,134 +579,172 @@ export function Alpha8WorkspaceEditor(props: Props) {
               required
               defaultValue={record.title}
             />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Task type"
-                name="task_type"
-                defaultValue={record.task_type ?? "prep"}
-              />
-              <Select
-                label="Status"
-                name="status"
-                defaultValue={record.status ?? "todo"}
-              >
-                <option value="todo">To do</option>
-                <option value="scheduled">Scheduled</option>
-                <option value="doing">Doing</option>
-                <option value="done">Done</option>
-                <option value="skipped">Skipped</option>
-              </Select>
-              <Field
-                label="Due"
-                name="due_at"
-                type="datetime-local"
-                defaultValue={localDateTime(record.due_at)}
-              />
-              <Field
-                label="Duration (minutes)"
-                name="duration_minutes"
-                type="number"
-                defaultValue={record.duration_minutes ?? ""}
-              />
-              <Field
-                label="Sort order"
-                name="sort_order"
-                type="number"
-                defaultValue={record.sort_order ?? 0}
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex items-center gap-2 text-sm text-slate-300">
-                <input
-                  name="required"
-                  type="checkbox"
-                  defaultChecked={record.id ? Boolean(record.required) : true}
-                />
-                Required
-              </label>
-              <label className="flex items-center gap-2 text-sm text-slate-300">
-                <input
-                  name="counts_toward_readiness"
-                  type="checkbox"
-                  defaultChecked={
-                    record.id ? record.counts_toward_readiness !== false : true
-                  }
-                />
-                Counts toward readiness
-              </label>
-            </div>
-            <label className="grid gap-1.5">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-                Parent task
-              </span>
-              <select
-                name="parent_task_id"
-                defaultValue={record.parent_task_id ?? ""}
-                className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
-              >
-                <option value="">None — standalone task</option>
-                {(props.tasks ?? [])
-                  .filter((task) => task.id !== record.id)
-                  .map((task) => (
-                    <option key={task.id} value={task.id}>
-                      {task.title}
-                    </option>
-                  ))}
-              </select>
-              <span className="text-[10px] text-slate-600">
-                Parent/container tasks do not count directly. Only terminal leaf
-                tasks count toward the 55% task-readiness score.
-              </span>
-            </label>
-            <Area label="Notes" name="notes" defaultValue={record.notes} />
+            <details open={!creating} className="rounded-xl bg-white/5 px-3">
+              <summary className="py-3 font-semibold text-dusk-aqua">
+                Details
+              </summary>
+              <div className="grid gap-4 pb-3">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Task type"
+                    name="task_type"
+                    defaultValue={record.task_type ?? "prep"}
+                  />
+                  <Select
+                    label="Status"
+                    name="status"
+                    defaultValue={record.status ?? "todo"}
+                  >
+                    <option value="todo">To do</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="doing">Doing</option>
+                    <option value="done">Done</option>
+                    <option value="skipped">Skipped</option>
+                  </Select>
+                  <Field
+                    label="Due"
+                    name="due_at"
+                    type="datetime-local"
+                    defaultValue={localDateTime(record.due_at)}
+                  />
+                  <Field
+                    label="Duration (minutes)"
+                    name="duration_minutes"
+                    type="number"
+                    defaultValue={record.duration_minutes ?? ""}
+                  />
+                  <Field
+                    label="Sort order"
+                    name="sort_order"
+                    type="number"
+                    defaultValue={record.sort_order ?? 0}
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex items-center gap-2 text-sm text-slate-300">
+                    <input
+                      name="required"
+                      type="checkbox"
+                      defaultChecked={
+                        record.id ? Boolean(record.required) : true
+                      }
+                    />
+                    Required
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-slate-300">
+                    <input
+                      name="counts_toward_readiness"
+                      type="checkbox"
+                      defaultChecked={
+                        record.id
+                          ? record.counts_toward_readiness !== false
+                          : true
+                      }
+                    />
+                    Counts toward readiness
+                  </label>
+                </div>
+                <label className="grid gap-1.5">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                    Parent task
+                  </span>
+                  <select
+                    name="parent_task_id"
+                    defaultValue={record.parent_task_id ?? ""}
+                    className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-white"
+                  >
+                    <option value="">None — standalone task</option>
+                    {(props.tasks ?? [])
+                      .filter((task) => task.id !== record.id)
+                      .map((task) => (
+                        <option key={task.id} value={task.id}>
+                          {task.title}
+                        </option>
+                      ))}
+                  </select>
+                  <span className="text-[10px] text-slate-600">
+                    Parent/container tasks do not count directly. Only terminal
+                    leaf tasks count toward the 55% task-readiness score.
+                  </span>
+                </label>
+                <Area label="Notes" name="notes" defaultValue={record.notes} />
+              </div>
+            </details>{" "}
           </>
         ) : null}
 
         {props.mode === "hotel" ? (
           <>
-            <Field
-              label="Hotel"
-              name="hotel_name"
-              required
-              defaultValue={record.hotel_name}
-            />
-            <Field
-              label="Address"
-              name="address"
-              defaultValue={record.address}
-            />
-            <Field
-              label="Confirmation code"
-              name="confirmation_code"
-              defaultValue={record.confirmation_code}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
+            {creating && !!props.hotels?.length && (
+              <label className="form-label">
+                Official hotel
+                <select
+                  className="ops-field"
+                  value={hotel}
+                  onChange={(e) => setHotel(e.target.value)}
+                >
+                  <option value="">Other hotel</option>
+                  {props.hotels.map((h) => (
+                    <option key={h.source_key} value={h.source_key}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="grid gap-3" key={hotel}>
               <Field
-                label="Check in"
-                name="checkin_at"
-                type="datetime-local"
-                defaultValue={localDateTime(record.checkin_at)}
+                label="Hotel"
+                name="hotel_name"
+                required
+                defaultValue={selectedHotel?.name ?? record.hotel_name}
               />
               <Field
-                label="Check out"
-                name="checkout_at"
-                type="datetime-local"
-                defaultValue={localDateTime(record.checkout_at)}
+                label="Address"
+                name="address"
+                defaultValue={selectedHotel?.address ?? record.address}
               />
             </div>
-            <Field
-              label="Hotel cost"
-              name="cost"
-              type="number"
-              step="0.01"
-              defaultValue={
-                record.cost_cents ? Number(record.cost_cents) / 100 : ""
-              }
-            />
-            <p className="text-xs text-slate-500">
-              Hotel cost belongs to the hotel record. Use Budget & Costs to add
-              or track budget line items.
-            </p>
+            <details open={!creating} className="rounded-xl bg-white/5 px-3">
+              <summary className="py-3 font-semibold text-dusk-aqua">
+                Booking details
+              </summary>
+              <div className="grid gap-4 pb-3">
+                {" "}
+                <Field
+                  label="Confirmation code"
+                  name="confirmation_code"
+                  defaultValue={record.confirmation_code}
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Check in"
+                    name="checkin_at"
+                    type="datetime-local"
+                    defaultValue={localDateTime(record.checkin_at)}
+                  />
+                  <Field
+                    label="Check out"
+                    name="checkout_at"
+                    type="datetime-local"
+                    defaultValue={localDateTime(record.checkout_at)}
+                  />
+                </div>
+                <Field
+                  label="Hotel cost"
+                  name="cost"
+                  type="number"
+                  step="0.01"
+                  defaultValue={
+                    record.cost_cents ? Number(record.cost_cents) / 100 : ""
+                  }
+                />
+                <p className="text-xs text-slate-500">
+                  Hotel cost belongs to the hotel record. Use Budget & Costs to
+                  add or track budget line items.
+                </p>
+              </div>
+            </details>
           </>
         ) : null}
 
@@ -809,31 +868,6 @@ export function Alpha8WorkspaceEditor(props: Props) {
 
         {props.mode === "cost" ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Category"
-                name="category"
-                required
-                defaultValue={record.category ?? "other"}
-                placeholder="Hotel, badge, gas…"
-              />
-              <Select
-                label="Status"
-                name="cost_status"
-                defaultValue={record.cost_status ?? "budgeted"}
-              >
-                <option value="unbudgeted">Unbudgeted</option>
-                <option value="budgeted">Budgeted</option>
-                <option value="paid">Paid</option>
-              </Select>
-            </div>
-            <Field
-              label="Description"
-              name="description"
-              defaultValue={record.description}
-              placeholder="Four-night Hilton stay"
-            />
-            <Field label="Vendor" name="vendor" defaultValue={record.vendor} />
             <Field
               label="Amount"
               name="amount"
@@ -844,6 +878,43 @@ export function Alpha8WorkspaceEditor(props: Props) {
                 record.amount_cents ? Number(record.amount_cents) / 100 : ""
               }
             />
+            <details open={!creating} className="rounded-xl bg-white/5 px-3">
+              <summary className="py-3 font-semibold text-dusk-aqua">
+                Details · {record.cost_status ?? "budgeted"}
+              </summary>
+              <div className="grid gap-4 pb-3">
+                {" "}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Category"
+                    name="category"
+                    required
+                    defaultValue={record.category ?? "other"}
+                    placeholder="Hotel, badge, gas…"
+                  />
+                  <Select
+                    label="Status"
+                    name="cost_status"
+                    defaultValue={record.cost_status ?? "budgeted"}
+                  >
+                    <option value="unbudgeted">Unbudgeted</option>
+                    <option value="budgeted">Budgeted</option>
+                    <option value="paid">Paid</option>
+                  </Select>
+                </div>
+                <Field
+                  label="Description"
+                  name="description"
+                  defaultValue={record.description}
+                  placeholder="Four-night Hilton stay"
+                />
+                <Field
+                  label="Vendor"
+                  name="vendor"
+                  defaultValue={record.vendor}
+                />
+              </div>
+            </details>{" "}
           </>
         ) : null}
 
@@ -853,7 +924,7 @@ export function Alpha8WorkspaceEditor(props: Props) {
           </div>
         ) : null}
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+        <div className="ops-save mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
           <div>
             {props.record?.id &&
             !["event", "readiness"].includes(props.mode) ? (

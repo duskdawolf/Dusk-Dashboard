@@ -47,10 +47,7 @@ export async function requireOwnedEvent(eventId: string, userId: string) {
   return data;
 }
 
-export async function ensureCaseStudy(args: {
-  event: any;
-  userId: string;
-}) {
+export async function ensureCaseStudy(args: { event: any; userId: string }) {
   const supabase = createAlpha7SupabaseAdmin();
 
   const { data: existing, error: existingError } = await supabase
@@ -86,10 +83,7 @@ export async function ensureCaseStudy(args: {
   return data;
 }
 
-export async function ensureConPrep(args: {
-  event: any;
-  userId: string;
-}) {
+export async function ensureConPrep(args: { event: any; userId: string }) {
   const supabase = createAlpha7SupabaseAdmin();
 
   const { data: existing, error: existingError } = await supabase
@@ -99,19 +93,34 @@ export async function ensureConPrep(args: {
     .maybeSingle();
 
   if (existingError) throw existingError;
-  if (existing) return existing;
+  function checked(prep: { owner_user_id?: string | null; id: string }) {
+    if (prep.owner_user_id && prep.owner_user_id !== args.userId)
+      throw new Error("FORBIDDEN");
+    return prep;
+  }
+  if (existing) return checked(existing);
 
   const { data, error } = await supabase
     .from("con_preps")
-    .insert({
-      event_id: args.event.id,
-      status: "planning",
-      owner_user_id: args.userId,
-      readiness_score: 0,
-    })
+    .upsert(
+      {
+        event_id: args.event.id,
+        status: "planning",
+        owner_user_id: args.userId,
+        readiness_score: 0,
+      },
+      { onConflict: "event_id", ignoreDuplicates: true },
+    )
     .select("*")
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
-  return data;
+  if (data) return checked(data);
+  const winner = await supabase
+    .from("con_preps")
+    .select("*")
+    .eq("event_id", args.event.id)
+    .single();
+  if (winner.error) throw winner.error;
+  return checked(winner.data);
 }
