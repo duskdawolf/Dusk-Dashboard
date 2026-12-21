@@ -19,6 +19,14 @@ the authenticated user and preps with no owner. It orders active events first,
 upcoming events by start ascending, and remaining events by start descending.
 `?add=1` opens Add Deployment and is then removed from the URL.
 
+**Donk Toss** in the dashboard menu opens [Master Control](donk-toss-operations.md)
+across editions. In Deployment Ops the current edition determines the action.
+**Manage Donk Toss** opens the existing active project link for an authorized
+operator. **Set Up Donk Toss** takes an administrator to the eligible edition
+for explicit activation. Opening either link creates no records. The global
+menu remains available without a personal deployment. Neither activation nor
+navigation publishes a session or enables a broadcast.
+
 ## Workspace records and sections
 
 [The summary endpoint](../../src/app/api/alpha8/con-preps/[id]/summary/route.ts)

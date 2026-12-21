@@ -9,9 +9,11 @@ import { MatchDesk } from "./MatchDesk";
 type Session = { id: string; title: string; status: string };
 type Publication = {
   project: { published: boolean };
+  edition: { name: string; start_at: string } | null;
   links: { id: string; visibility: "private" | "unlisted" | "public" }[];
 };
 type Catalog = {
+  activeLinkId: string | null;
   canSetVisibility: boolean;
   publicEnabled: boolean;
   project: { id: string; name: string } | null;
@@ -44,6 +46,7 @@ const load = (id: string) => request<Workspace>(endpoint + "?sessionId=" + id);
 
 export function TournamentControl({ defaults }: { defaults: SessionRules["stages"] }) {
   const [catalog, setCatalog] = useState<Catalog>();
+  const [edition, setEdition] = useState("");
   const [parent, setParent] = useState<Publication>();
   const [link, setLink] = useState("");
   const [list, setList] = useState<Session[]>([]);
@@ -88,9 +91,15 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     void run(async () => {
-      setCatalog(await request<Catalog>(endpoint));
       const owner = params.get("linkId");
+      const preferred = owner ? null : params.get("editionId");
+      const initial = await request<Catalog>(
+        preferred ? endpoint + "?editionId=" + encodeURIComponent(preferred) : endpoint,
+      );
+      setCatalog(initial);
+      if (preferred && initial.editions.some((row) => row.id === preferred)) setEdition(preferred);
       if (owner) await open(owner, params.get("sessionId") ?? "");
+      else if (initial.activeLinkId) await open(initial.activeLinkId);
     });
   }, []);
 
@@ -175,9 +184,10 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
             onSubmit={(e) => {
               e.preventDefault();
               const search = String(new FormData(e.currentTarget).get("search"));
-              void run(async () =>
-                setCatalog(await request<Catalog>(endpoint + "?search=" + encodeURIComponent(search))),
-              );
+              void run(async () => {
+                setCatalog(await request<Catalog>(endpoint + "?search=" + encodeURIComponent(search)));
+                setEdition("");
+              });
             }}
           >
             <input
@@ -215,7 +225,13 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
             </label>
             <label className="form-label">
               Official edition
-              <select className="form-input" name="edition" required defaultValue="">
+              <select
+                className="form-input"
+                name="edition"
+                required
+                value={edition}
+                onChange={(e) => setEdition(e.target.value)}
+              >
                 <option disabled value="">
                   Choose an edition
                 </option>
@@ -241,7 +257,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                             slug: "donk-toss",
                             name: "Furry Donk Toss",
                           });
-                          setCatalog(await request<Catalog>(endpoint));
+                          setCatalog(await request<Catalog>(edition ? endpoint + "?editionId=" + edition : endpoint));
                         })
                       }
                     >
@@ -261,7 +277,11 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
         {link && (
           <div className="panel space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xl font-black">{current?.editionName ?? "Tournament deployments"}</h3>
+              <h3 className="text-xl font-black">
+                {parent?.edition
+                  ? `${parent.edition.name} · ${parent.edition.start_at.slice(0, 10)}`
+                  : "Tournament deployments"}
+              </h3>
               <button
                 className="button-primary"
                 onClick={() => {

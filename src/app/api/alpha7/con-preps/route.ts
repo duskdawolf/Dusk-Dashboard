@@ -18,7 +18,7 @@ export async function GET() {
     const eventIds = [...new Set(usablePreps.map((prep) => prep.event_id))];
     const { data: events, error: eventError } = await supabase
       .from('events')
-      .select('id,title,start_at,end_at,location,state_code,next_stop_asset_status,next_stop_asset_url')
+      .select('id,title,start_at,end_at,location,state_code,next_stop_asset_status,next_stop_asset_url,convention_edition_id')
       .in('id', eventIds);
     if (eventError) throw eventError;
 

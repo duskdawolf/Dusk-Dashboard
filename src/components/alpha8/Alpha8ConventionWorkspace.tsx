@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DonkTossAction } from "@/components/donk-toss/DonkTossAction";
 import { DirectoryFreshnessButton } from "@/components/convention-directory/DirectoryFreshnessButton";
 import { ConventionInformation } from "@/components/convention-directory/ConventionInformation";
 import type { PublicEdition } from "@/lib/convention-directory/model";
@@ -27,6 +28,7 @@ type Option = {
     end_at?: string | null;
     location: string | null;
     state_code?: string | null;
+    convention_edition_id?: string | null;
   } | null;
 };
 
@@ -145,6 +147,7 @@ export function Alpha8ConventionWorkspace() {
     if (!res.ok) throw new Error(json.error ?? "Could not load deployments");
     const items = json.items ?? [];
     setOptions(items);
+    if (!items.length) setLoading(false);
     setSelected((old) => {
       if (
         forceSelect &&
@@ -220,10 +223,11 @@ export function Alpha8ConventionWorkspace() {
     await refresh();
   }
 
+  const editionId = currentOption?.event?.convention_edition_id;
   if (!currentOption) {
     return (
-      <section className="rounded-3xl border border-white/10 bg-[#0c1727] p-6 text-sm text-slate-400">
-        {error || "Loading Deployment Ops…"}
+      <section className="space-y-3 rounded-3xl border border-white/10 bg-[#0c1727] p-6 text-sm text-slate-400">
+        <p>{error || (loading ? "Loading Deployment Ops…" : "No personal deployments yet.")}</p>
       </section>
     );
   }
@@ -273,7 +277,7 @@ export function Alpha8ConventionWorkspace() {
             </h1>
           </div>
 
-          <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="mt-5 grid gap-3">
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
@@ -295,6 +299,7 @@ export function Alpha8ConventionWorkspace() {
               >
                 + Add Deployment
               </button>
+              {editionId && <DonkTossAction key={editionId} editionId={editionId} />}
               <Link
                 href="/dashboard/events"
                 className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-black text-white"

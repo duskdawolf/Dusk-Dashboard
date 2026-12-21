@@ -31,6 +31,7 @@ export function DashboardNav() {
           <Link
             key={link.href}
             href={link.href}
+            aria-current={active ? "page" : undefined}
             className={`rounded-xl border px-4 py-2 text-sm font-black ${
               active
                 ? "border-dusk-aqua/40 bg-dusk-aqua/10 text-white"

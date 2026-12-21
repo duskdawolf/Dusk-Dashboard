@@ -6,6 +6,7 @@ import { canManage, denied, failure, reply, rpc, snapshot } from "@/lib/donk-tos
 import { createDraw, management, prepareManagement, prepareReview } from "@/lib/donk-toss/tournament";
 
 const query = z.union([
+  z.strictObject({ editionId: z.uuid() }),
   z.strictObject({ linkId: z.uuid() }),
   z.strictObject({ sessionId: z.uuid() }),
   z.strictObject({ search: z.string().trim().max(100).default("") }),
@@ -49,19 +50,32 @@ export async function GET(request: Request) {
       return reply({ ...rest, controls, started: actions.length > 0 });
     }
     const db = await createUserSupabaseClient();
+    const eligible = db
+      .from("public_convention_editions")
+      .select("id,name,start_at")
+      .eq("status", "scheduled")
+      .not("start_at", "is", null);
     const [project, editions] = await Promise.all([
       db.from("projects").select("id,name").eq("slug", "donk-toss").eq("status", "active").maybeSingle(),
-      db
-        .from("public_convention_editions")
-        .select("id,name,start_at")
-        .eq("status", "scheduled")
-        .not("start_at", "is", null)
-        .ilike("search_text", "%" + q.search + "%")
-        .order("start_at", { ascending: false })
-        .limit(100),
+      "editionId" in q
+        ? eligible.eq("id", q.editionId)
+        : eligible.ilike("search_text", "%" + q.search + "%").order("start_at", { ascending: false }).limit(100),
     ]);
     if (project.error || editions.error) throw project.error || editions.error;
+    let activeLinkId: string | null = null;
+    if ("editionId" in q && editions.data.length && project.data) {
+      // The caller's RLS scope limits editors to their own active assignments.
+      const active = await db.from("project_deployments")
+        .select("id")
+        .eq("project_id", project.data.id)
+        .eq("edition_id", q.editionId)
+        .eq("active", true)
+        .maybeSingle();
+      if (active.error) throw active.error;
+      activeLinkId = active.data?.id ?? null;
+    }
     return reply({
+      activeLinkId,
       project: project.data,
       editions: editions.data,
       canSetVisibility: user.role === "admin",

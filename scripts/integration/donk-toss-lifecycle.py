@@ -155,7 +155,12 @@ def run(sql, users, protected):
             press(button(admin, "Apply mode"))
 
         assert not api(projects)["projects"]
-        admin.goto(APP + "/dashboard/donk-toss")
+        admin.goto(APP + "/dashboard")
+        menu = admin.locator("main nav")
+        control = menu.get_by_role("link", name="Donk Toss", exact=True)
+        expect(control).to_have_attribute("href", "/dashboard/donk-toss")
+        control.click()
+        expect(control).to_have_attribute("aria-current", "page")
         create = button(admin, "Create private Furry Donk Toss project")
         expect(create).to_be_visible()
         assert sql("select count(*) from projects") == "0"
@@ -216,9 +221,59 @@ def run(sql, users, protected):
         )[0] in (401, 403, 404)
         assert personal() == before
         print("R1 local directory source rejection, idempotent approval and anonymous grants passed")
+        admin.goto(APP + "/dashboard")
+        expect(admin.get_by_role("link", name="New Tournament Deployment · Donk Toss")).to_have_count(0)
+        shortcut = admin.get_by_role("link", name="Set Up Donk Toss", exact=True)
+        expect(shortcut).to_have_count(0)
+        admin.set_viewport_size({"width": 390, "height": 844})
+        menu.get_by_role("link", name="Deployment Ops", exact=True).click()
+        picker = admin.locator("header select").first
+        prep_ids = {}
+        for edition in (ane, other):
+            prep = sql(
+                "select c.id from con_preps c join events e on c.event_id=e.id "
+                f"where e.convention_edition_id='{edition}' limit 1"
+            )
+            prep_ids[edition] = prep
+            picker.select_option(prep)
+            expect(shortcut).to_have_attribute("href", "/dashboard/donk-toss?editionId=" + edition)
+        box = shortcut.bounding_box()
+        assert box and 0 <= box["x"] and box["x"] + box["width"] <= 390
+        shortcut.click()
+        expect(admin.locator("select[name=edition]")).to_have_value(other)
+        admin.goto(APP + "/dashboard/donk-toss?editionId=" + str(uuid4()))
+        expect(admin.locator("select[name=project]")).to_have_value(project)
+        expect(admin.locator("select[name=edition]")).to_have_value("")
+        assert sql("select count(*) from sessions") == sql("select count(*) from project_deployments") == "0"
+        admin.set_viewport_size({"width": 1280, "height": 720})
+        print("Deployment Ops shortcut followed the selected edition without activation")
+
+        def check_edition_actions(link):
+            ops = page(0, mobile=False)
+            ops.set_viewport_size({"width": 390, "height": 844})
+            ops.goto(APP + "/dashboard/con-prep?prep=" + prep_ids[ane])
+            manage_link = ops.get_by_role("link", name="Manage Donk Toss", exact=True)
+            setup_link = ops.get_by_role("link", name="Set Up Donk Toss", exact=True)
+            expected = "/dashboard/donk-toss?linkId=" + link
+            expect(manage_link).to_have_attribute("href", expected)
+            expect(setup_link).to_have_count(0)
+            ops.locator("header select").first.select_option(prep_ids[other])
+            expect(setup_link).to_have_attribute("href", "/dashboard/donk-toss?editionId=" + other)
+            expect(manage_link).to_have_count(0)
+            ops.locator("header select").first.select_option(prep_ids[ane])
+            manage_link.click()
+            expect(ops).to_have_url(APP + expected)
+            expect(button(ops, "New Tournament Deployment")).to_be_visible()
+            assert sql("select count(*) from project_deployments") == "1"
+            assert sql("select count(*) from sessions") == "1"
+            api(endpoint + "?editionId=" + ane, public, status=404)
+            ops.close()
+            print("ANE alone has management access, the other edition stays inactive")
+
         if protected:
             assert not api(endpoint)["publicEnabled"]
             link, sid = setup(ane, "Private", 2, 1, "restricted")
+            check_edition_actions(link)
             assign(1, 2)
             wave(1)
             display("championship")
@@ -253,6 +308,7 @@ def run(sql, users, protected):
             browser.close()
             return
         link, sid = setup(ane, "Open", 8, 4)
+        check_edition_actions(link)
         press(button(admin, "Publish edition link"))
         assert api(projects + "?linkId=" + link)["links"][0]["visibility"] == "public"
         press(button(admin, "Publish schedule"))
