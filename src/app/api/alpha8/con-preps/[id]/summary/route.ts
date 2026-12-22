@@ -1,3 +1,4 @@
+import { nextTask as pickNextTask } from "@/lib/deployments/next-task";
 import { requirePlanner } from "@/lib/deployments/activation";
 import { getPublicEdition } from "@/lib/convention-directory/server";
 import { NextResponse } from "next/server";
@@ -106,12 +107,7 @@ export async function GET(
         !["done", "skipped"].includes(String(task.status).toLowerCase()),
     );
 
-    const nextTask =
-      [...openTasks]
-        .filter((task) => task.due_at)
-        .sort(
-          (a, b) => new Date(a.due_at).valueOf() - new Date(b.due_at).valueOf(),
-        )[0] ?? null;
+    const nextTask = pickNextTask(tasks);
 
     const sum = (status: string) =>
       costs

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { when } from "@/lib/deployments/presentation";
 import { DonkTossAction } from "@/components/donk-toss/DonkTossAction";
 import { DirectoryFreshnessButton } from "@/components/convention-directory/DirectoryFreshnessButton";
 import { ConventionInformation } from "@/components/convention-directory/ConventionInformation";
@@ -288,30 +289,7 @@ export function Alpha8ConventionWorkspace() {
 
   const event = summary?.event ?? currentOption.event;
   const official = summary?.convention;
-  function displayDate(value?: string | null) {
-    if (!value) return "";
-    try {
-      return new Date(value).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone:
-          official?.date_precision === "date_only"
-            ? "UTC"
-            : official?.timezone || undefined,
-      });
-    } catch {
-      return niceDate(value);
-    }
-  }
-  const dates = [
-    ...new Set(
-      [
-        displayDate(official?.start_at || event?.start_at),
-        displayDate(official?.end_at || event?.end_at),
-      ].filter(Boolean),
-    ),
-  ].join(" – ");
+  const dates = when(official || event || {}).label;
   const prep = summary?.prep;
   const metrics = summary?.metrics;
   const readiness = Number(prep?.readiness_score ?? 0);
@@ -592,7 +570,10 @@ export function Alpha8ConventionWorkspace() {
                 </div>
                 {summary.convention ? (
                   <div className="mt-3 grid gap-2">
-                    <ConventionInformation edition={summary.convention} />
+                    <ConventionInformation
+                      compact
+                      edition={summary.convention}
+                    />
                     <DirectoryFreshnessButton
                       seriesId={summary.convention.series_id}
                       onRefreshed={refresh}
@@ -889,6 +870,7 @@ export function Alpha8ConventionWorkspace() {
           mode={editor.mode}
           record={editor.record ?? null}
           tasks={summary?.tasks ?? []}
+          convention={summary?.convention}
           hotels={summary?.convention?.hotels}
           onClose={() => setEditor(null)}
           onSaved={refresh}

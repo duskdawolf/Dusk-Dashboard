@@ -228,3 +228,36 @@ export async function getChaosArchive(): Promise<ChaosArchiveItem[]> {
         new Date(a.event.startAt).getTime(),
     );
 }
+
+// Generic public sessions only. Donk Toss has an extra launch switch and
+// per-draw permissions in its own directory and must never fall back to this list.
+export async function getPublicActivities(editionId: string) {
+  if (!supabasePublicConfigured()) return [];
+  const db = publicClient();
+  const { data: sessions } = await db
+    .from("public_project_sessions")
+    .select("project_id,title,starts_at,room")
+    .eq("edition_id", editionId)
+    .order("starts_at");
+  if (!sessions?.length) return [];
+  const { data: projects } = await db
+    .from("projects")
+    .select("id,name,slug")
+    .eq("published", true)
+    .eq("status", "active")
+    .neq("slug", "donk-toss")
+    .in("id", [...new Set(sessions.map((row) => row.project_id))]);
+  return sessions.flatMap((row) => {
+    const project = projects?.find((p) => p.id === row.project_id);
+    return project
+      ? [
+          {
+            project: project.name,
+            title: row.title,
+            room: row.room,
+            start: row.starts_at,
+          },
+        ]
+      : [];
+  });
+}

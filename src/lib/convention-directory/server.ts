@@ -57,7 +57,7 @@ export async function conventionForDeployment(
     title: data.name,
     start_at: data.start_at,
     end_at: data.end_at,
-    location: data.location,
+    location: data.location || data.venue_address || data.venue_name || null,
     event_theme: data.theme,
   };
 }

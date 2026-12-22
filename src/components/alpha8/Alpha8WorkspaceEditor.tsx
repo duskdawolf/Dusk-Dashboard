@@ -1,5 +1,7 @@
 "use client";
 
+import { EditionSummary } from "@/components/convention-directory/ConventionInformation";
+import { EventType } from "@/components/deployments/EventForm";
 import { EditionPicker } from "@/components/convention-directory/EditionPicker";
 import type { PublicEdition } from "@/lib/convention-directory/model";
 import { FormEvent, useMemo, useState } from "react";
@@ -23,6 +25,7 @@ type Props = {
   onClose: () => void;
   onSaved: () => Promise<void> | void;
   tasks?: any[];
+  convention?: PublicEdition | null;
   hotels?: PublicEdition["hotels"];
 };
 
@@ -166,21 +169,39 @@ export function Alpha8WorkspaceEditor(props: Props) {
 
       switch (props.mode) {
         case "event":
+          if (
+            eventType === "convention" &&
+            !edition &&
+            (changeEdition || !props.record?.convention_edition_id)
+          )
+            throw new Error("Choose a convention edition.");
           values = {
-            title: String(data.get("title") ?? "").trim(),
-            start_at: isoOrNull(data.get("start_at")),
-            end_at: isoOrNull(data.get("end_at")),
-            location: String(data.get("location") ?? "").trim() || null,
-            state_code: String(data.get("state_code") ?? "").trim() || null,
-            event_type: eventType,
-            convention_edition_id:
-              eventType === "convention"
-                ? (edition?.id ??
-                  (changeEdition ? null : props.record?.convention_edition_id))
-                : null,
+            ...(eventType === "convention"
+              ? {
+                  ...(edition
+                    ? {
+                        convention_edition_id: edition.id,
+                        event_type: eventType,
+                      }
+                    : {}),
+                  ...(data.has("title") && !edition
+                    ? { title: String(data.get("title")).trim() }
+                    : {}),
+                }
+              : {
+                  title: String(data.get("title") ?? "").trim(),
+                  start_at: isoOrNull(data.get("start_at")),
+                  end_at: isoOrNull(data.get("end_at")),
+                  location: String(data.get("location") ?? "").trim() || null,
+                  state_code:
+                    String(data.get("state_code") ?? "").trim() || null,
+                  event_type: eventType,
+                  convention_edition_id: null,
+                  event_theme:
+                    String(data.get("event_theme") ?? "").trim() || null,
+                }),
             tags: tagList(data.get("tags")),
             tag: tagList(data.get("tags"))[0] ?? "Event",
-            event_theme: String(data.get("event_theme") ?? "").trim() || null,
             appearance_mode:
               String(data.get("appearance_mode") ?? "").trim() || null,
             suiting_mode: String(data.get("suiting_mode") ?? "not_suiting"),
@@ -232,7 +253,9 @@ export function Alpha8WorkspaceEditor(props: Props) {
 
         case "hotel":
           values = {
-            hotel_name: String(data.get("hotel_name") ?? "").trim(),
+            hotel_name:
+              selectedHotel?.name ??
+              String(data.get("hotel_name") ?? "").trim(),
             address: String(data.get("address") ?? "").trim() || null,
             confirmation_code:
               String(data.get("confirmation_code") ?? "").trim() || null,
@@ -354,15 +377,18 @@ export function Alpha8WorkspaceEditor(props: Props) {
       <form onSubmit={submit} className="grid gap-4">
         {props.mode === "event" ? (
           <>
-            <details
-              open={eventType !== "convention"}
-              className="rounded-xl bg-white/5 px-3"
-            >
-              <summary className="py-3 font-semibold text-dusk-aqua">
-                Deployment details
-              </summary>
-              <div className="grid gap-4 pb-3">
-                {" "}
+            {eventType === "convention" ? (
+              <>
+                {!record.convention_edition_id || changeEdition ? (
+                  <EditionPicker selected={edition} onSelect={setEdition} />
+                ) : props.convention ? (
+                  <EditionSummary edition={props.convention} />
+                ) : (
+                  <strong>{record.title}</strong>
+                )}
+              </>
+            ) : (
+              <>
                 <Field
                   label="Event name"
                   name="title"
@@ -397,57 +423,13 @@ export function Alpha8WorkspaceEditor(props: Props) {
                     placeholder="CT"
                   />
                 </div>
-                <label className="grid gap-2">
-                  Event type
-                  <select
-                    className="rounded-xl border border-white/10 bg-[#07101b] p-3"
-                    value={eventType}
-                    onChange={(e) => setEventType(e.target.value)}
-                  >
-                    <option value="convention">Convention</option>
-                    <option value="public">Other Event</option>
-                    <option value="meetup">Meetup</option>
-                    <option value="hosting">Hosting</option>
-                  </select>
-                </label>
-                {eventType === "convention" ? (
-                  <>
-                    {record.convention_edition_id ? (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={changeEdition}
-                          onChange={(e) => setChangeEdition(e.target.checked)}
-                        />{" "}
-                        Change linked Convention Edition
-                      </label>
-                    ) : null}
-                    {!record.convention_edition_id || changeEdition ? (
-                      <EditionPicker selected={edition} onSelect={setEdition} />
-                    ) : (
-                      <p className="text-xs text-slate-400">
-                        Existing directory reference is preserved. Fields here
-                        describe your deployment; official convention facts are
-                        read-only.
-                      </p>
-                    )}
-                  </>
-                ) : null}
-              </div>
-            </details>
-            <TagInput
-              name="tags"
-              defaultTags={
-                Array.isArray(record.tags) && record.tags.length
-                  ? record.tags
-                  : record.tag
-              }
-            />
-            <Field
-              label="Event theme"
-              name="event_theme"
-              defaultValue={record.event_theme}
-            />
+                <Field
+                  label="Event theme"
+                  name="event_theme"
+                  defaultValue={record.event_theme}
+                />
+              </>
+            )}
             <Select
               label="Suiting?"
               name="suiting_mode"
@@ -464,18 +446,65 @@ export function Alpha8WorkspaceEditor(props: Props) {
               placeholder="Red harness, Pup Blazer gear, panel host…"
             />
             <Area
-              label="Description"
+              label="Public description"
               name="description"
               defaultValue={record.description}
             />
-            <label className="flex items-center gap-3 text-sm text-slate-300">
-              <input
-                name="route_visible"
-                type="checkbox"
-                defaultChecked={record.route_visible !== false}
-              />
-              Include this event in Dusk&apos;s route / Next Stop sequence
-            </label>
+
+            <details className="rounded-xl bg-white/5 px-3">
+              <summary className="py-3 font-semibold text-dusk-aqua">
+                Advanced
+              </summary>
+              <div className="grid gap-4 pb-4">
+                <EventType
+                  value={eventType}
+                  change={(type) => {
+                    setEventType(type);
+                    setChangeEdition(false);
+                    setEdition(null);
+                  }}
+                />
+                {eventType === "convention" && record.convention_edition_id && (
+                  <>
+                    <label className="flex min-h-11 items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={changeEdition}
+                        onChange={(e) => {
+                          setChangeEdition(e.target.checked);
+                          setEdition(null);
+                        }}
+                      />
+                      Change linked edition
+                    </label>
+                    {!changeEdition && (
+                      <Field
+                        label="Deployment title"
+                        name="title"
+                        required
+                        defaultValue={record.title}
+                      />
+                    )}
+                  </>
+                )}
+                <TagInput
+                  name="tags"
+                  defaultTags={
+                    Array.isArray(record.tags) && record.tags.length
+                      ? record.tags
+                      : record.tag
+                  }
+                />
+                <label className="flex items-center gap-3 text-sm text-slate-300">
+                  <input
+                    name="route_visible"
+                    type="checkbox"
+                    defaultChecked={record.route_visible !== false}
+                  />
+                  Include this event in Dusk&apos;s route / Next Stop sequence
+                </label>
+              </div>
+            </details>
           </>
         ) : null}
 
@@ -693,17 +722,27 @@ export function Alpha8WorkspaceEditor(props: Props) {
               </label>
             )}
             <div className="grid gap-3" key={hotel}>
-              <Field
-                label="Hotel"
-                name="hotel_name"
-                required
-                defaultValue={selectedHotel?.name ?? record.hotel_name}
-              />
-              <Field
-                label="Address"
-                name="address"
-                defaultValue={selectedHotel?.address ?? record.address}
-              />
+              {!selectedHotel && (
+                <Field
+                  label="Hotel"
+                  name="hotel_name"
+                  required
+                  defaultValue={record.hotel_name}
+                />
+              )}
+              {selectedHotel?.address && (
+                <p className="ops-small">{selectedHotel.address}</p>
+              )}
+              <details open={!selectedHotel?.address}>
+                <summary className="py-3 font-semibold text-dusk-aqua">
+                  Address details
+                </summary>
+                <Field
+                  label="Address"
+                  name="address"
+                  defaultValue={selectedHotel?.address ?? record.address}
+                />
+              </details>
             </div>
             <details open={!creating} className="rounded-xl bg-white/5 px-3">
               <summary className="py-3 font-semibold text-dusk-aqua">

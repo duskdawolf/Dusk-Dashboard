@@ -8,6 +8,8 @@ from donk_stack import stack, application, APP
 screens = os.environ.get("OPS_SCREENSHOTS")
 with stack() as (sql,users), application(public_enabled=True), sync_playwright() as w:
     sql(Path("scripts/fixtures/deployment-ops.sql").read_text())
+    sql(Path("supabase/migrations/20261222_pending_editions.sql").read_text())
+    assert sql("select relrowsecurity and not has_table_privilege('anon',oid,'select') and not has_table_privilege('authenticated',oid,'select,insert,update,delete') from pg_class where oid='public.pending_editions'::regclass")=="t"
     sql("update con_preps set owner_user_id='00000000-0000-4000-8000-000000000002';notify pgrst,'reload schema';")
     browser=w.chromium.launch(executable_path=shutil.which("chromium"))
     errors=[]
@@ -50,6 +52,10 @@ with stack() as (sql,users), application(public_enabled=True), sync_playwright()
     expect(p.get_by_role('combobox',name='Switch deployment')).to_be_visible()
     expect(button('Task')).to_be_visible(timeout=9000)
     snap('ops')
+    button('Edit plan').click()
+    expect(dialog.get_by_text('Montréal',exact=False).first).to_be_visible()
+    expect(dialog.locator('[name=start_at], [name=latitude], [name=longitude]')).to_have_count(0)
+    p.keyboard.press("Escape")
     first=p.locator('header select').first.input_value()
     assert activate(p,edition('wh-1')).json()['prep']['id']==first
     assert sql("select count(*) from events where title='Winter Harbor 1' and not published and not route_visible")=='1'
@@ -120,13 +126,66 @@ with stack() as (sql,users), application(public_enabled=True), sync_playwright()
     expect(button("I verified the source · Open plan")).to_be_visible()
     assert sql("select verification_status from convention_editions where edition_key='pending'")=="needs_review"
     button("Keep pending").click()
+    endpoint=APP+"/api/deployments/pending"
+    key=edition("pending")
+    uid=users[0]["id"]
+    assert p.request.get(endpoint).json()["ids"]==[key]
+    assert other.request.get(endpoint).json()["ids"]==[]
+    assert other.request.post(endpoint,data={"action":"set","key":key,"pending":False,"userId":uid}).status==403
+    assert tab(None).request.get(endpoint).status==401
+    assert tab(2).request.get(endpoint).status==401
+    second=tab(0)
+    second.goto(APP+"/dashboard/con-prep?add=1")
+    expect(second.get_by_role('button',name="Check · Winter Harbor · 2099")).to_be_visible()
     button("Cancel request").click()
+    expect(button("Going · Winter Harbor · 2099")).to_be_visible()
+    # A stale old device cannot resurrect a cancellation, but its other
+    # selections migrate successfully, once, to the same account.
+    legacy=edition("wh-4")
+    second.evaluate("(args)=>localStorage.setItem('pending-editions:'+args[0], JSON.stringify(args.slice(1)))",[uid,key,legacy,legacy])
+    second.goto(APP+'/dashboard')
+    second.wait_for_function("uid=>!localStorage.getItem('pending-editions:'+uid)",arg=uid)
+    assert p.request.get(endpoint).json()["ids"]==[legacy]
+    assert second.request.post(endpoint,data={"action":"set","userId":uid,"key":legacy,"pending":False}).ok
+    lookup="lookup:"+sql("select id from convention_series where slug='winter-harbor'")+":2100"
+    for state in (True,False):
+        assert p.request.post(endpoint,data={"action":"set","key":lookup,"userId":uid,"pending":state}).ok
+        assert (lookup in second.request.get(endpoint).json()["ids"])==state
+    print("Legacy import, independent devices, cancellation, lookup and account isolation passed",flush=True)
     button("Going · Winter Harbor · 2099").click()
     button("I verified the source · Open plan").click()
     expect(p.get_by_role("combobox",name="Switch deployment")).to_be_visible(timeout=10000)
     assert sql("select count(*) from events where convention_edition_id='"+edition('pending')+"' and not published")=='1'
     assert sql("select count(*) from sessions")=='0'
     print("Unverified source, keep pending, cancel and admin approval passed with synthetic research",flush=True)
+    assert p.request.get(endpoint).json()["ids"]==[]
+    sql(Path('scripts/fixtures/edition-presentation.sql').read_text())
+    public=tab(None)
+    public.wait_for_timeout(450)
+    result=public.goto(APP+'/deployments/winter-harbor')
+    assert result.status==200
+    html=result.text()
+    for token in ['Parade Inn', 'example.org/book', 'PRIVATE_', 'Charge referee phones','Spare paws','RAW_SENTINEL','field_name','verified_at','read-only','Deployment default']:
+        assert token not in html,token
+    main=public.locator('main')
+    for label in ["Bring your paws!","Festival Hall","Biscuit Break","Wolf parade","1:00 PM","Photo meet","Registration","Official schedule","Convention policies"]:
+        expect(main).to_contain_text(label)
+    assert 'America/Toronto' not in main.inner_text()
+    private=public.request.get(APP+'/deployments/private-harbor')
+    assert 'PRIVATE_PLAN' not in private.text() and 'Winter Harbor 2' not in private.text()
+    sql("update convention_editions set public_hotels=true where edition_key='wh-1'")
+    again=public.reload()
+    assert 'PRIVATE_' not in again.text()
+    public.get_by_text('Official hotels',exact=False).first.click()
+    expect(public.get_by_text('Parade Inn')).to_be_visible()
+    assert public.get_by_role('link',name='Booking information').get_attribute('href')=='https://example.org/book'
+    sql("update prep_tasks set status='todo' where title='Charge referee phones'")
+    p.goto(APP+'/dashboard')
+    button('Complete Charge referee phones').click()
+    expect(p.get_by_text('Task completed',exact=True)).to_be_visible()
+    assert sql(f"select status from prep_tasks where id='{task}'")=='done'
+
+    print("Signed-out public edition, local schedule, structured content and private data denial passed",flush=True)
     assert not errors,errors
     browser.close()
     print("Responsive layout and More dialog passed",flush=True)

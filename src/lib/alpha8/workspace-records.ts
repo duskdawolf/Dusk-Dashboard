@@ -1,3 +1,4 @@
+import { conventionForDeployment } from "@/lib/convention-directory/server";
 import { createAlpha7SupabaseAdmin } from "@/lib/alpha7/supabase-admin";
 
 export const WORKSPACE_RESOURCES = [
@@ -289,9 +290,15 @@ export async function updateWorkspaceRecord(args: {
   }
 
   if (args.resource === "event") {
+    // Changing the linked occurrence always resolves the official record
+    // again. A personal edit alone must not rewrite dates or the link.
+    const patch =
+      "convention_edition_id" in values || "event_type" in values
+        ? await conventionForDeployment(supabase, values)
+        : values;
     const { data, error } = await supabase
       .from("events")
-      .update(values)
+      .update(patch)
       .eq("id", prep.event_id)
       .select("*")
       .single();

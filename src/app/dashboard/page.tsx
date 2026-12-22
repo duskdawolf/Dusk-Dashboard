@@ -1,3 +1,8 @@
+import { Countdown } from "@/components/deployments/Countdown";
+import { TaskShortcut } from "@/components/deployments/TaskShortcut";
+import { plannerAllowed } from "@/lib/deployments/activation";
+import { nextTask } from "@/lib/deployments/next-task";
+import { when, timeZone } from "@/lib/deployments/presentation";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -23,7 +28,10 @@ export default async function DashboardPage() {
   const [events, preps, media, posts] = await Promise.all([
     db
       .from("events")
-      .select("id,title,start_at,end_at,location", { count: "exact" })
+      .select(
+        "id,title,start_at,end_at,location,convention_editions(start_at,end_at,date_precision,timezone,status,location,venue_name,verification_status)",
+        { count: "exact" },
+      )
       .or(own)
       .order("start_at"),
     db
@@ -33,12 +41,43 @@ export default async function DashboardPage() {
     db.from("media").select("id", { count: "exact", head: true }),
     db.from("posts").select("id", { count: "exact", head: true }),
   ]);
-  const upcoming = events.data?.find(
-    (e) =>
-      new Date(e.end_at || e.start_at).valueOf() >= Date.now() &&
-      preps.data?.some((p) => p.event_id === e.id && p.status !== "complete"),
-  );
-  const prep = preps.data?.find((p) => p.event_id === upcoming?.id);
+  const next = events.data
+    ?.flatMap((event) => {
+      const prep = preps.data?.find((p) => p.event_id === event.id);
+      if (!prep || ["complete", "completed", "cancelled"].includes(prep.status))
+        return [];
+      const joined = event.convention_editions;
+      const edition = Array.isArray(joined) ? joined[0] : joined;
+      const facts =
+        edition?.verification_status === "official" ? edition : event;
+      const timing = when(facts);
+      return timing.clock && timing.clock.end >= Date.now()
+        ? [{ event, prep, timing, clock: timing.clock, edition }]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        a.clock.start - b.clock.start || a.event.id.localeCompare(b.event.id),
+    )[0];
+  const upcoming = next?.event,
+    prep = next?.prep;
+  const place =
+    next?.edition?.location || upcoming?.location || next?.edition?.venue_name;
+  const tasks =
+    prep && plannerAllowed(user.email)
+      ? await db
+          .from("prep_tasks")
+          .select("id,title,status,parent_task_id,required,due_at,sort_order")
+          .eq("con_prep_id", prep.id)
+      : null;
+  const task = nextTask(tasks?.data ?? []);
+  const due = task?.due_at
+    ? new Date(task.due_at).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: timeZone(next?.edition?.timezone || "America/New_York"),
+      })
+    : "";
   const modules = [
     ["con-prep", "Deployment Ops", Compass, preps.count],
     ["events", "Events", CalendarDays, events.count],
@@ -53,34 +92,52 @@ export default async function DashboardPage() {
           <p className="ops-label mb-1">Dusk Induskries</p>
           <h1>Overview</h1>
         </div>
-        {upcoming && prep && (
-          <Link
-            className="ops-rows grid gap-3 p-5"
-            href={"/dashboard/con-prep?prep=" + prep.id}
-          >
-            <div className="flex items-center justify-between text-dusk-aqua">
-              <span className="font-semibold">Next deployment</span>
-              <ChevronRight size={20} />
-            </div>
-            <div>
-              <h2 className="ops-section">{upcoming.title}</h2>
-              <p className="ops-small">
-                {new Date(upcoming.start_at).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                  timeZone: "UTC",
-                })}
-                {upcoming.location && " · " + upcoming.location}
-              </p>
-            </div>
-            <div className="ops-progress">
-              <div style={{ width: (prep.readiness_score ?? 0) + "%" }} />
-            </div>
-            <div className="ops-small capitalize">
-              {prep.status} · {prep.readiness_score ?? 0}% ready
-            </div>
-          </Link>
+        {next && upcoming && prep && (
+          <section className="ops-rows">
+            <Link
+              className="grid gap-2 p-4"
+              href={"/dashboard/con-prep?prep=" + prep.id}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1 text-dusk-aqua">
+                <span className="font-semibold">Next deployment</span>
+                <span className="flex items-center gap-1 font-bold">
+                  <Countdown clock={next.clock} />
+                  <ChevronRight size={18} />
+                </span>
+              </div>
+              <div>
+                <h2 className="ops-section">{upcoming.title}</h2>
+                <p className="ops-small text-pretty">
+                  {next.timing.label}
+                  {place && " · " + place}
+                </p>
+              </div>
+              <div className="ops-progress">
+                <div style={{ width: (prep.readiness_score ?? 0) + "%" }} />
+              </div>
+              <span className="ops-small first-letter:uppercase">
+                {prep.status?.replaceAll("_", " ")} ·{" "}
+                {prep.readiness_score ?? 0}% ready
+              </span>
+            </Link>
+            <TaskShortcut
+              key={prep.id}
+              prep={prep.id}
+              task={
+                task
+                  ? {
+                      id: task.id,
+                      title: task.title,
+                      due: due
+                        ? (Date.parse(task.due_at!) < Date.now()
+                            ? "Overdue since "
+                            : "Due ") + due
+                        : "",
+                    }
+                  : null
+              }
+            />
+          </section>
         )}
         <Link href="/dashboard/con-prep?add=1" className="ops-main">
           <Search size={20} />

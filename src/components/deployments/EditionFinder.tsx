@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { when } from "@/lib/deployments/presentation";
+import { legacyChoices, loadPending, syncPending } from "./PendingSelections";
 import Link from "next/link";
 import { Search, ExternalLink } from "lucide-react";
 import { safePublicUrl } from "@/lib/convention-directory/model";
@@ -41,25 +43,7 @@ function normalized(s: string) {
     .trim();
 }
 function dates(e: Edition) {
-  const date = (s: string) => {
-    const d = new Date(s);
-    try {
-      return d.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        timeZone:
-          e.date_precision === "date_only" ? "UTC" : e.timezone || "UTC",
-      });
-    } catch {
-      return s.slice(0, 10);
-    }
-  };
-  return e.start_at
-    ? date(e.start_at) +
-        (e.end_at && date(e.start_at) !== date(e.end_at)
-          ? " – " + date(e.end_at)
-          : "")
-    : "Dates pending";
+  return when(e).label || "Dates pending";
 }
 async function request(path: string, body?: object, signal?: AbortSignal) {
   const res = await fetch(path, {
@@ -100,18 +84,19 @@ export function EditionFinder({
   useEffect(() => {
     let live = true;
     read()
-      .then((d) => {
+      .then(async (d) => {
+        const ids = await loadPending(d.userId).catch(() => {
+          if (live)
+            setError(
+              "Pending choices couldn’t sync. Existing device choices are safe. Reopen to retry.",
+            );
+          return legacyChoices(d.userId);
+        });
         if (!live) return;
         setData(d);
-        try {
-          const saved = JSON.parse(
-            localStorage.getItem("pending-editions:" + d.userId) || "[]",
-          );
-          if (Array.isArray(saved))
-            setWaiting(
-              saved.filter((v) => d.items.some((e) => e.id === v && !e.prep)),
-            );
-        } catch {}
+        setWaiting(
+          ids.filter((id) => !d.items.some((e) => e.id === id && e.prep)),
+        );
       })
       .catch((e) => {
         if (live) setError(e.message);
@@ -120,23 +105,38 @@ export function EditionFinder({
       live = false;
     };
   }, [reload]);
-  function pending(e: Edition, keep: boolean) {
-    const next = waiting.filter((id) => id !== e.id);
-    if (keep) next.unshift(e.id);
-    setWaiting(next);
-    try {
-      localStorage.setItem(
-        "pending-editions:" + data!.userId,
-        JSON.stringify(next),
-      );
-    } catch {}
+  async function pending(e: Edition, keep: boolean) {
+    if (!data) return;
+    const ids = await syncPending(data.userId, {
+      action: "set",
+      key: e.id,
+      pending: keep,
+    });
+    setWaiting(
+      ids.filter((id) => !data.items.some((row) => row.id === id && row.prep)),
+    );
   }
-  async function activate(e: Edition) {
+  async function cancel(e: Edition) {
+    setBusy(true);
+    setError("");
+    try {
+      await pending(e, false);
+    } catch {
+      setError("Couldn’t cancel. Check your connection and retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function activate(e: Edition, selection = e) {
     const res = await request("/api/alpha8/deployments", {
       event_type: "convention",
       convention_edition_id: e.id,
     });
-    pending(e, false);
+    if (
+      waiting.includes(selection.id) ||
+      selection.verification_status !== "official"
+    )
+      await pending(selection, false);
     await open(res.prep.id);
   }
   async function choose(e: Edition) {
@@ -147,9 +147,22 @@ export function EditionFinder({
     setProposal(undefined);
     try {
       if (e.prep) return await open(e.prep);
+      if (
+        e.id.startsWith("lookup:") &&
+        data?.items.some(
+          (item) =>
+            item.series_id === e.series_id &&
+            item.edition_year === e.edition_year,
+        )
+      ) {
+        setQuery(e.series + " " + e.edition_year);
+        throw new Error(
+          "An edition is now available. Choose the exact edition below and cancel the old search.",
+        );
+      }
       if (e.verification_status === "official" && e.start_at)
         return await activate(e);
-      if (!e.id.startsWith("lookup:")) pending(e, true);
+      await pending(e, true);
       if (e.refresh && !e.id.startsWith("lookup:")) {
         await request("/api/convention-directory", { seriesId: e.series_id });
         const updated = await read();
@@ -161,7 +174,7 @@ export function EditionFinder({
           exact.status === "scheduled" &&
           !exact.past
         )
-          return await activate(exact);
+          return await activate(exact, e);
       }
       if (
         !data?.admin ||
@@ -283,7 +296,7 @@ export function EditionFinder({
           "Directory identity changed. Check the edition before continuing.",
         );
       setProposal(undefined);
-      await activate({ ...e, id: approved.id });
+      await activate({ ...e, id: approved.id }, e);
     } catch (err) {
       setError(
         err instanceof Error
@@ -305,7 +318,30 @@ export function EditionFinder({
           : e.start_at
             ? 2
             : 3;
-  const matches = (data?.items || [])
+  function lookup(e: Edition, year: number): Edition {
+    return {
+      ...e,
+      id: "lookup:" + e.series_id + ":" + year,
+      edition_year: year,
+      edition_key: "",
+      name: e.series,
+      status: "scheduled",
+      start_at: null,
+      end_at: null,
+      location: null,
+      verification_status: "needs_review",
+      prep: undefined,
+      past: false,
+    };
+  }
+  const items = data?.items || [];
+  const searches = waiting.flatMap((id) => {
+    if (!id.startsWith("lookup:")) return [];
+    const [, seriesId, year] = id.split(":");
+    const row = items.find((e) => e.series_id === seriesId);
+    return row ? [lookup(row, Number(year))] : [];
+  });
+  const matches = [...searches, ...items]
     .filter((e) => {
       const name = normalized(e.series),
         initials = name
@@ -404,7 +440,7 @@ export function EditionFinder({
             Verify {current.name} · {current.edition_year}
           </h3>
           <p>
-            {proposal.start_at} – {proposal.end_at}
+            {when({ ...proposal, date_precision: "date_only" }).label}
             <br />
             {proposal.location}
             <br />
@@ -444,7 +480,7 @@ export function EditionFinder({
             <p className="ops-small">
               Plans start private.{" "}
               {data.admin ? "Unverified dates use AI web search. " : ""}Pending
-              choices stay on this device.
+              choices sync to your account.
             </p>
           )}
           {!data && !error && <p role="status">Loading conventions…</p>}
@@ -485,10 +521,7 @@ export function EditionFinder({
                       <button
                         className="block text-sm text-dusk-aqua"
                         disabled={busy}
-                        onClick={() => {
-                          pending(e, false);
-                          setError("");
-                        }}
+                        onClick={() => void cancel(e)}
                       >
                         Cancel request
                       </button>
@@ -524,22 +557,7 @@ export function EditionFinder({
               className="ops-quiet"
               key={e.series_id}
               disabled={busy}
-              onClick={() =>
-                choose({
-                  ...e,
-                  id: "lookup:" + e.series_id + ":" + requestedYear,
-                  edition_year: requestedYear,
-                  edition_key: "",
-                  name: e.series,
-                  status: "scheduled",
-                  start_at: null,
-                  end_at: null,
-                  location: null,
-                  verification_status: "needs_review",
-                  prep: undefined,
-                  past: false,
-                })
-              }
+              onClick={() => choose(lookup(e, requestedYear))}
             >
               Look up {e.series} · {requestedYear}
             </button>
