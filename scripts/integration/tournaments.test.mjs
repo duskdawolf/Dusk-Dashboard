@@ -869,3 +869,32 @@ test("separate holds retain shared dependencies, block start, uphold and supervi
   verifyResults(final);
   manage(final, { kind: "sign", confirmed: true });
 });
+
+test("competing private draft saves share one session and cannot overwrite a newer draw", async () => {
+  const sid = randomUUID();
+  const { replace, ...setup } = base(sid, 0);
+  const command = {
+    ...setup,
+    kind: "saveDraft",
+    paste: "Pending entrant",
+    schedule: { ...setup.schedule, starts_at: null, ends_at: null },
+  };
+  const { link: owner, ...draft } = management.parse({ sessionId: sid, seq: 0, command }).command;
+  const args = { p_session: sid, p_actor: admin, p_link: owner, p_seq: 0, p_draw: draft };
+  assert.throws(() => call("donk_preview", { ...args, p_actor: user(5) }), /42501/);
+  const [a, b] = await race(statement("donk_preview", args));
+  assert.equal(a, b);
+  const saved = snapshot(sid);
+  assert.equal(saved.tournament.seq, 1);
+  assert.deepEqual(saved.tournament.preview, draft);
+  assert.equal(published(sid), null);
+  assert.throws(() => call("donk_preview", { ...args, p_link: standalone }), /42501/);
+
+  const draw = createDraw(sid, base(sid, 2));
+  const write = (p_draw) => statement("donk_preview", { ...args, p_seq: 1, p_draw });
+  await assert.rejects(race(write(draw), write({ ...draft, paste: "Late edit" })), /Stale or started/);
+  assert.deepEqual(snapshot(sid).tournament.preview, draw);
+  confirm(snapshot(sid));
+  assert.equal(snapshot(sid).tournament.draw_id, draw.token);
+  assert.equal(published(sid), null);
+});

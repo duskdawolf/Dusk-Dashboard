@@ -14,15 +14,21 @@ implementation is for review and isolated testing. Hosted verification is pendin
    active links. The same link works for a single event or a recurring convention.
 2. Review the session list. Choose a private draft or **New Tournament Deployment**.
    Each tournament is one child session. The same edition and project can have
-   any number. The workspace URL keeps the link and session IDs.
+   any number. Enter a name and choose **Save draft**. Wait for **Draft saved
+   privately** before leaving. Reopen the draft under the same edition on
+   any authorized device. The workspace URL keeps the link and session IDs.
+   Saving remembers optional times, room, audience, settings, roster flags
+   and unadded names. It creates no bracket and enables no public coverage.
 3. Confirm the schedule in the browser's displayed timezone. Select audience,
    capacity, one to four courts and stage rules. Enter one alias or paste names
    on separate lines. Disambiguate duplicates, record consent, check players in
    and withdraw absentees. Unconsented names appear publicly by seed only.
-4. Preview the draw. The default uses a server-side random shuffle. Manual seeding
+4. Choose **Preview bracket** once both times are set and at least two players
+   are checked in. The default uses a server-side random shuffle. Manual seeding
    follows roster order. The server persists the exact ordered draw, explicit
    byes and rules before returning the review. Refresh recovers that preview.
-   Confirm **Initialize Tournament** with its token. Entry, bracket and court
+   Editing and saving a draft replaces an unconfirmed preview. Preview it again
+   before confirming **Initialize Tournament**. Entry, bracket and court
    creation commit together. Repeating confirmation returns the current sequence.
    Reseeding needs a reviewed replacement before the first journal entry.
 5. Assign ready matches individually or together in physical court order. An
@@ -40,6 +46,13 @@ The [additive migration](../../supabase/migrations/20261219_donk_toss_tournament
 follows R1. The private `toss` schema has RLS and no browser grants. The
 server-only invoker RPCs explicitly revoke default public execution. Keep the
 schema outside exposed schemas and Realtime publications.
+
+`saveDraft` uses the existing private `donk_preview` transaction and sequence.
+Before initialization, the pending JSON holds either unfinished setup or a
+generated draw. Only the latter has a confirmation token. The session title
+appears immediately in Master Control. Initialization commits the proposed
+schedule and audience to the session. An initialized draw cannot be replaced
+by a draft. No extra migration is required.
 
 | Relation | Responsibility |
 | --- | --- |

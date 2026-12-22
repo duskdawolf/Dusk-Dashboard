@@ -364,10 +364,27 @@ body:has(.ops-shell) {
 }
 @media (max-width: 767px) {
   .ops-shell:has(.ops-sheet[open]) .ops-tabs,
-  .ops-shell:has(:is(input, textarea):focus) .ops-tabs {
+  .ops-shell:has(:is(input, textarea):focus):not(:has(.tournament-setup :focus)) .ops-tabs {
     visibility: hidden;
   }
   .ops-scroll input[type="datetime-local"] {
     width: 100%;
+  }
+}
+
+/* Keep the tabs in place under the tournament actions. If they reappear
+   on blur they can catch the release of a tap intended for the roster. */
+.tournament-setup :is(input, textarea, select, button) {
+  scroll-margin-bottom: 8rem;
+}
+@media (min-height: 540px) {
+  .tournament-actions {
+    position: sticky;
+    bottom: 12px;
+  }
+}
+@media (max-width: 767px) {
+  .tournament-actions {
+    bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }

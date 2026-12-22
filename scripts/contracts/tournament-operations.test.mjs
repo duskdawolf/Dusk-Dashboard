@@ -37,6 +37,28 @@ function plan(n, extra = {}) {
   }).command;
 }
 
+test("private setup needs a name but no schedule, draw, or checked-in roster", () => {
+  const { replace, ...base } = plan(2);
+  const save = {
+    ...base,
+    kind: "saveDraft",
+    schedule: { ...base.schedule, starts_at: null, ends_at: null },
+    players: [],
+    paste: "",
+  };
+  const parse = (extra) => management.parse({ sessionId, seq: 0, command: { ...save, ...extra } });
+  assert.deepEqual(parse({}).command, save);
+  assert.equal(parse({ players: [{ ...base.players[0], checkedIn: false }] }).command.players.length, 1);
+  for (const extra of [
+    { replace }, { replace: true }, { token: randomUUID() }, { games: [] }, { broadcast: true },
+    { schedule: { ...save.schedule, title: " " } },
+    { schedule: { ...base.schedule, ends_at: base.schedule.starts_at } },
+    { schedule: { ...base.schedule, visibility: "public" } },
+  ]) assert.throws(() => parse(extra));
+  assert.throws(() => plan(0, { schedule: save.schedule }));
+  assert.throws(() => plan(2, { schedule: save.schedule }));
+});
+
 test("every supported field size places each seed once and gives byes to highest seeds", () => {
   for (let count = 2; count <= 128; count++) {
     const draw = createDraw(sessionId, plan(count));
