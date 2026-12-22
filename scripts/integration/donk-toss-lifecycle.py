@@ -104,7 +104,7 @@ def run(sql, users, protected):
             expect(admin.locator("p[role=alert]")).to_have_count(0)
             return r.json()
 
-        def setup(edition, name, count, courts, audience="all"):
+        def setup(edition, name, count, courts, audience="all", save_draft=False):
             admin.goto(APP + "/dashboard/donk-toss")
             print("Opening", name, flush=True)
             admin.locator("select[name=edition]").select_option(edition)
@@ -112,6 +112,32 @@ def run(sql, users, protected):
             button(admin, "New Tournament Deployment").click()
             link = parse_qs(urlparse(admin.url).query)["linkId"][0]
             day = "2027-01-15" if edition == ane else "2027-02-01"
+            if save_draft:
+                admin.set_viewport_size({"width": 390, "height": 844})
+                admin.locator("input[name=title]").fill(name)
+                save = button(admin, "Save draft")
+                expect(button(admin, "Preview bracket")).to_be_disabled()
+                press(save)
+                expect(admin.get_by_text("Draft saved privately")).to_be_visible()
+                draft_id = parse_qs(urlparse(admin.url).query)["sessionId"][0]
+                query = endpoint + "?sessionId=" + draft_id
+                saved = api(query)
+                assert saved["session"]["visibility"] == "private" and saved["session"]["submission"] == "draft"
+                assert not saved["matches"] and not saved["courts"] and not saved["players"]
+                state = saved["tournament"]
+                assert not state["broadcast"] and not state["draw_id"] and "token" not in state["preview"]
+                original = {"sessionId": draft_id, "seq": 0, "command": dict(state["preview"], link=link)}
+                assert api(endpoint, body=original)["seq"] == state["seq"]
+                api(endpoint, public, original, status=404)
+                api(endpoint, body=dict(original, seq=state["seq"],
+                    command={"kind": "initialize", "token": str(uuid4())}), status=409)
+                api("/api/donk-toss/live?sessionId=" + draft_id, public, status=404)
+                assert draft_id not in json.dumps(api("/api/donk-toss/directory", public))
+                admin.goto(APP + "/dashboard/donk-toss?linkId=" + link)
+                button(admin, name + " · Private draft").click()
+                expect(admin.locator("input[name=title]")).to_have_value(name)
+                expect(admin.locator("input[name=start]")).to_have_value("")
+                assert len([x for x in api(endpoint + "?linkId=" + link) if x["id"] == draft_id]) == 1
             for k, v in {
                 "title": name,
                 "room": "Rehearsal",
@@ -123,7 +149,27 @@ def run(sql, users, protected):
             for k, v in {"audience": audience, "seeding": "manual"}.items():
                 admin.locator("select[name=" + k + "]").select_option(v)
             admin.locator("textarea").fill("\n".join(f"{name} P{i}" for i in range(1, count + 1)))
+            if save_draft:
+                # Blurring the textarea must not move navigation over the tap.
+                expect(admin.locator(".ops-tabs")).to_be_visible()
             button(admin, "Add players").click()
+            expect(admin.get_by_label("Checked in", exact=True)).to_have_count(count)
+            if save_draft:
+                admin.get_by_label("Checked in", exact=True).first.check()
+                admin.get_by_label("Alias consent", exact=True).last.check()
+                admin.locator("textarea").fill("Pending player")
+                press(save)
+                api(endpoint, body=dict(original, seq=state["seq"]), status=409)
+                admin.reload()
+                expect(admin.locator("textarea")).to_have_value("Pending player")
+                expect(admin.locator("input[name=start]")).to_have_value(day + "T17:00")
+                expect(admin.locator("select[name=audience]")).to_have_value(audience)
+                expect(admin.locator("select[name=seeding]")).to_have_value("manual")
+                expect(admin.get_by_label("Checked in", exact=True).first).to_be_checked()
+                expect(admin.get_by_label("Checked in", exact=True).last).not_to_be_checked()
+                expect(admin.get_by_label("Alias consent", exact=True).last).to_be_checked()
+                admin.locator("textarea").fill("")
+                admin.set_viewport_size({"width": 1280, "height": 720})
             for box in (
                 admin.get_by_label("Checked in", exact=True).all()
                 + admin.get_by_label("Alias consent", exact=True).all()[1:]
@@ -135,6 +181,11 @@ def run(sql, users, protected):
             admin.reload()
             press(button(admin, "Initialize Tournament"))
             snapshot = api(endpoint + "?sessionId=" + sid)
+            if save_draft:
+                assert sid == draft_id
+                expect(button(admin, "Save draft")).to_have_count(0)
+                api(endpoint, body=dict(original, seq=snapshot["tournament"]["seq"]), status=409)
+                print("Private mobile draft, retry, reload, stale edits and initialized draw protection passed")
             assert not snapshot["tournament"]["broadcast"] and snapshot["session"]["visibility"] == "private"
             assert len(snapshot["players"]) == count and all(not m["setup"] for m in snapshot["matches"])
             assert snapshot["editionId"] == edition and snapshot["session"]["project_deployment_id"] == link
@@ -275,7 +326,7 @@ def run(sql, users, protected):
 
         if protected:
             assert not api(endpoint)["publicEnabled"]
-            link, sid = setup(ane, "Private", 2, 1, "restricted")
+            link, sid = setup(ane, "Private", 2, 1, "restricted", save_draft=True)
             check_edition_actions(link)
             assign(1, 2)
             wave(1)
@@ -589,7 +640,7 @@ def run(sql, users, protected):
         finished = {sid}
         # Run another bracket in the same edition. An odd-sized field must
         # advance a real bye. Rehearse a supervised paper entry on its first game.
-        other_link, sid = setup(ane, "Encore", 3, 1)
+        other_link, sid = setup(ane, "Encore", 3, 1, save_draft=True)
         assert link == other_link and sid != first
         press(button(admin, "Publish schedule"))
         press(button(admin, "Authorize provisional coverage"))

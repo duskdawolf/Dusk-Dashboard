@@ -95,10 +95,13 @@ export async function POST(request: Request) {
     if (command.kind === "broadcast" && command.enabled && !publicTournamentsEnabled())
       return reply({ error: "Public tournament coverage is locked." }, 403);
     const args = { p_actor: user.id, p_session: sessionId, p_seq: seq };
-    if (command.kind === "preview") {
+    if (command.kind === "preview" || command.kind === "saveDraft") {
       if (!(await canManage("project_deployments", command.link))) return denied();
-      const draw = createDraw(sessionId, command);
-      return reply({ seq: await rpc("donk_preview", { ...args, p_link: command.link, p_draw: draw }) });
+      // donk_preview locks the session, checks link ownership and sequence,
+      // and rejects changes to initialized draws without explicit replacement.
+      const { link, ...setup } = command;
+      const draw = command.kind === "preview" ? createDraw(sessionId, command) : setup;
+      return reply({ seq: await rpc("donk_preview", { ...args, p_link: link, p_draw: draw }) });
     }
     if (!(await canManage("sessions", sessionId))) return denied();
     const s = await snapshot(sessionId, user.id, "operator");

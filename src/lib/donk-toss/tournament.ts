@@ -46,6 +46,21 @@ const preview = z.strictObject({
   replace: z.boolean(),
 });
 
+// The private, pre-draw slot can hold unfinished setup or a reviewed draw.
+// Only createDraw issues a confirmation token, games and pinned rules.
+const draft = preview.omit({ replace: true }).extend({
+  kind: z.literal("saveDraft"),
+  schedule: z
+    .strictObject({
+      ...schedule.shape,
+      starts_at: schedule.shape.starts_at.nullable(),
+      ends_at: schedule.shape.ends_at.nullable(),
+    })
+    .refine((s) => !s.starts_at || !s.ends_at || Date.parse(s.ends_at) > Date.parse(s.starts_at)),
+  players: z.array(player).max(256),
+  paste: z.string().max(16640),
+});
+
 const review = {
   matchId: id,
   slots: z.array(z.int().min(1).max(127)).min(1).max(7),
@@ -57,6 +72,7 @@ export const management = z.strictObject({
   sessionId: id,
   seq: z.int().nonnegative(),
   command: z.discriminatedUnion("kind", [
+    draft,
     preview,
     z.strictObject({ kind: z.literal("review"), ...review }),
     z.strictObject({ kind: z.literal("uphold"), ...decision }),
@@ -132,7 +148,7 @@ export type Snapshot = {
   tournament: null | {
     seq: number;
     draw_id: string | null;
-    preview: ReturnType<typeof createDraw> | null;
+    preview: ReturnType<typeof createDraw> | Omit<z.infer<typeof draft>, "link"> | null;
     rules: SessionRules;
     broadcast: boolean;
     venue_mode?: "off" | "auto" | "championship" | "bracket" | "standby";

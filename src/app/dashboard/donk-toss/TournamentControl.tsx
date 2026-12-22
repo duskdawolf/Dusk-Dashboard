@@ -6,7 +6,7 @@ import type { Snapshot } from "@/lib/donk-toss/tournament";
 import { DrawEditor } from "./DrawEditor";
 import { MatchDesk } from "./MatchDesk";
 
-type Session = { id: string; title: string; status: string };
+type Session = { id: string; title: string; status: string; submission: string };
 type Publication = {
   project: { published: boolean };
   edition: { name: string; start_at: string } | null;
@@ -57,6 +57,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
   const [stale, setStale] = useState(false);
   const generation = useRef(0);
   const t = current?.tournament;
+  const setup = t?.preview;
   const listed = parent?.links[0]?.visibility === "public";
   async function run(callback: () => Promise<void>) {
     generation.current++;
@@ -337,11 +338,11 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
               {list.map((row) => (
                 <button
                   key={row.id}
-                  className="button-secondary aria-pressed:border-dusk-aqua"
+                  className="button-secondary max-w-full break-words text-left aria-pressed:border-dusk-aqua"
                   aria-pressed={selected === row.id}
                   onClick={() => void run(() => open(link, row.id))}
                 >
-                  {row.title} · {row.status} · {row.id.slice(0, 6)}
+                  {row.title} · {row.submission === "draft" ? "Private draft" : row.status} · {row.id.slice(0, 6)}
                 </button>
               ))}
               <button
@@ -357,7 +358,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
           <fieldset disabled={stale} className="min-w-0 space-y-5">
             {!current?.started && (
               <DrawEditor
-                key={selected + (t?.preview?.token ?? t?.draw_id ?? "new")}
+                key={selected + (setup ? ("token" in setup ? setup.token : t?.seq) : t?.draw_id ?? "new")}
                 link={link}
                 defaults={defaults}
                 current={current}
