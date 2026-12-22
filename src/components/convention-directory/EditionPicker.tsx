@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { PublicEdition } from "@/lib/convention-directory/model";
+import { when } from "@/lib/deployments/presentation";
 import { ConventionInformation } from "./ConventionInformation";
 
 export function EditionPicker({
@@ -100,7 +101,7 @@ export function EditionPicker({
             value={e.id}
             disabled={!e.start_at || e.status === "cancelled"}
           >
-            {e.name} · {e.start_at?.slice(0, 10) || "Dates TBA"} ·{" "}
+            {e.name} · {when(e).label || "Dates pending"} ·{" "}
             {e.location || "Location TBA"}
             {e.status === "cancelled" ? " · Cancelled" : ""}
           </option>
@@ -108,7 +109,7 @@ export function EditionPicker({
       </select>
       {selected ? (
         <>
-          <ConventionInformation edition={selected} />
+          <ConventionInformation compact edition={selected} />
           <button
             type="button"
             disabled={busy}

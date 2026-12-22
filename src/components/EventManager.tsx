@@ -83,9 +83,9 @@ export function EventManager({
     () =>
       [...events].sort(
         (a, b) =>
-          new Date(a.start_at).getTime() - new Date(b.start_at).getTime()
+          new Date(a.start_at).getTime() - new Date(b.start_at).getTime(),
       ),
-    [events]
+    [events],
   );
 
   function edit(row: DashboardEvent) {
@@ -176,7 +176,9 @@ export function EventManager({
   return (
     <div className="grid gap-6 xl:grid-cols-[430px_1fr]">
       <section className="panel self-start xl:sticky xl:top-28">
-        <div className="eyebrow">{draft.id ? "Edit deployment" : "New deployment"}</div>
+        <div className="eyebrow">
+          {draft.id ? "Edit deployment" : "New deployment"}
+        </div>
         <h2 className="text-2xl font-black">
           {draft.id ? draft.title || "Edit event" : "Add event"}
         </h2>
@@ -230,7 +232,9 @@ export function EventManager({
                 className="form-input"
                 placeholder="Portsmouth, RI"
                 value={draft.location}
-                onChange={(e) => setDraft({ ...draft, location: e.target.value })}
+                onChange={(e) =>
+                  setDraft({ ...draft, location: e.target.value })
+                }
               />
             </label>
 
@@ -241,32 +245,11 @@ export function EventManager({
                 placeholder="RI"
                 value={draft.stateCode}
                 onChange={(e) =>
-                  setDraft({ ...draft, stateCode: e.target.value.toUpperCase() })
+                  setDraft({
+                    ...draft,
+                    stateCode: e.target.value.toUpperCase(),
+                  })
                 }
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="form-label">
-              Latitude
-              <input
-                className="form-input"
-                inputMode="decimal"
-                placeholder="41.6023"
-                value={draft.latitude}
-                onChange={(e) => setDraft({ ...draft, latitude: e.target.value })}
-              />
-            </label>
-
-            <label className="form-label">
-              Longitude
-              <input
-                className="form-input"
-                inputMode="decimal"
-                placeholder="-71.2503"
-                value={draft.longitude}
-                onChange={(e) => setDraft({ ...draft, longitude: e.target.value })}
               />
             </label>
           </div>
@@ -328,7 +311,11 @@ export function EventManager({
               {draft.id ? "Save changes" : "Create event"}
             </button>
             {draft.id ? (
-              <button className="button-secondary" type="button" onClick={reset}>
+              <button
+                className="button-secondary"
+                type="button"
+                onClick={reset}
+              >
                 Cancel
               </button>
             ) : null}

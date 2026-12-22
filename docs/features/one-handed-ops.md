@@ -1,4 +1,4 @@
-# Dashboard and Deployment Ops · P1
+# Dashboard and Deployment Ops
 
 The dashboard uses a compact header, mobile tab bar and More sheet. More includes Events, media, brand, case studies, notifications, account controls and sign out. Directory management requires an administrator. The Donk Toss link and edition-specific actions retain their existing permissions.
 
@@ -7,13 +7,26 @@ The dashboard uses a compact header, mobile tab bar and More sheet. More include
 Choose **Find a convention** from Overview, Events or the Directory, or **Add** in Deployment Ops. Search by name, abbreviation, city or year. The finder reads authenticated Directory summaries, including unverified occurrences. Public pages and tournament selectors continue using verified data only.
 
 - **Going** on an eligible official edition opens an existing workspace or creates one private plan. It does not set public route visibility, activate projects, initialize a tournament or schedule a post. Opening a plan leaves its existing settings alone.
-- For unverified editions the finder remembers pending choices in the current browser, scoped to the signed-in user. A configured source check uses the existing Directory refresh. The admin lookup can use the existing OpenAI web search integration and may incur normal provider charges. Review the exact occurrence, dates and organizer domain before approving. Source approval trusts that domain for the series and publishes the official Directory facts. Personal planning remains private. If the data is incomplete or inconsistent, keep it pending or use Directory review. No automatic approval of AI output.
+- For unverified editions the finder syncs pending choices to the signed-in account. A missing-year search is saved separately from a known edition. Reopen the finder to see changes made on another device. A configured source check uses the existing Directory refresh. The admin lookup can use the existing OpenAI web search integration and may incur normal provider charges. Review the exact occurrence, dates and organizer domain before approving. Source approval trusts that domain for the series and publishes the official Directory facts. Personal planning remains private. If the data is incomplete or inconsistent, keep it pending or use Directory review. No automatic approval of AI output.
 - For an event outside the Directory, use **Meetup or other event**. Historical entry stays under **Add past event** in Events.
 - The workspace has quick actions for tasks, packing, hotel and costs. Details holds less frequent options. A task or packing row can be checked or reopened. The two record types and current readiness calculation are preserved.
 
+## Next deployment and event forms
+
+Overview shows the next current or upcoming plan using the linked verified edition. The countdown respects the local convention day. The card and deployment workspace share one task ranking. Overdue work comes first, followed by required work, earliest due date, in-progress status, sort order and ID. Completed, skipped and parent tasks are excluded. **Done** uses the existing owner-checked task update and refreshes Overview. Readiness weights, Next Stop ordering and automation are unchanged.
+
+New manual events and past events share a form. For a past convention use the edition picker. Its server lookup supplies name, dates, location and theme. Only use **Advanced** in the plan editor to change an edition or override the personal title. Saving a personal edit alone leaves the linked dates and venue intact. The past-event workflow still creates a public event, as indicated above its submit button.
+
+## Release order and rollback
+
+1. Verify the target project, existing Auth and Convention Directory and a current backup. Apply [the additive transaction](../../supabase/migrations/20261222_pending_editions.sql) once before releasing the application. It creates one server-only relation with RLS, references to Auth and Directory rows and a unique per-account selection. No triggers, backfill, new secrets or scheduled work.
+2. Verify the grants with the assertion in the [isolated browser test](../../scripts/integration/deployment-ops.py). Anonymous and authenticated roles have no direct access. Only the server route after planner authorization uses the service role. Signed-out requests must return 401.
+3. Release the app. On each existing device, visiting the signed-in dashboard imports its account-specific local pending IDs. Only acknowledged imports clear the old key. A cancellation stays recorded so a stale import cannot undo it. Pending choices never publish a record or start a tournament. Check a pending item across two browser sessions, then cancel it. Verify the public edition signed out and check the dashboard on a physical phone.
+4. For rollback, redeploy the prior app and retain the table. The old finder cannot see account-only selections. Restoring the new app brings them back and imports any new local choices. No SQL reversal or publication replay is needed.
+
 ## Implementation and recovery
 
-This version needs the pre-existing Directory, standard planning tables, unique event slug and unique prep event link. No production schema change. A convention activation resolves the edition on the server and looks for an existing event before inserting with a deterministic slug. Concurrent creates resolve the winning row and recheck ownership. The second write uses the existing unique event link. These are two requests. If interrupted, retry Going to finish the workspace without deleting the event. Ambiguous or differently owned events require review. A site rollback can redeploy the previous application without reverting data.
+This version needs the pre-existing Directory, standard planning tables, unique event slug and unique prep event link. A convention activation resolves the edition on the server and looks for an existing event before inserting with a deterministic slug. Concurrent creates resolve the winning row and recheck ownership. The second write uses the existing unique event link. These are two requests. If interrupted, retry Going to finish the workspace without deleting the event. Ambiguous or differently owned events require review. A site rollback can redeploy the previous application without reverting data.
 
 The phone integration check runs with local Docker, Chromium and Playwright using `python scripts/integration/deployment-ops.py`. It creates disposable Auth users, uses a local build and accepts no hosted environment. The SQL in `scripts/fixtures/deployment-ops.sql` is for this fixture only. Never run it in a hosted database.
 

@@ -8,13 +8,15 @@ import { DateTime } from "luxon";
 export async function requirePlanner() {
   const user = await getDashboardUser();
   if (!user) throw new Error("UNAUTHORIZED");
+  if (!plannerAllowed(user.email)) throw new Error("FORBIDDEN");
+  return user;
+}
+export function plannerAllowed(email: string) {
   const allow = (process.env.DUSK_ADMIN_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
-  if (allow.length && !allow.includes(user.email.toLowerCase()))
-    throw new Error("FORBIDDEN");
-  return user;
+  return !allow.length || allow.includes(email.toLowerCase());
 }
 
 export function isPastEdition(e: {

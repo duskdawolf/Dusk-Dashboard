@@ -85,7 +85,9 @@ Each successful check records verification/history; failed attempts do not mark 
 2. Published edition banner (Media Library first, then official source URL).
 3. Published edition logo.
 4. Published Series logo.
-5. Generic deployment placeholder.
+5. The branded Dusk illustration on edition pages, or the deployment placeholder on cards.
+
+The [public edition page](../../src/app/deployments/[slug]/page.tsx) presents only published deployments. It uses a single title and date range, Dusk’s public announcement, opted-in appearances, eligible projects and the official guide. Date-only editions last through their final local day. Unknown dates have no countdown. Source links are deduplicated and field verification stays in the Directory. Hotels appear only when enabled. [Donk Toss](../../src/components/donk-toss/Archive.tsx) uses its launch-gated directory. Other activities require a published project and a discoverable session from the public projection. No private plan is queried for these sections.
 
 Broken images advance to the next candidate. Homepage cards, deployment archives/details and linked Case Study cards share this chain. Non-con archives preserve existing public Case Study/legacy-image behavior. Generated Next Stop posters retain their existing separate rendering workflow; directory refresh does not change their backgrounds, chosen media or personal inputs.
 

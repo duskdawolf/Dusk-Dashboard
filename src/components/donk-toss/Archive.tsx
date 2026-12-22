@@ -5,7 +5,9 @@ import { useSnapshot } from "./live";
 import "./live.css";
 
 const editionPath = (row: Listing) =>
-  row.slug ? "/deployments/" + encodeURIComponent(row.slug) : "/donk-toss/editions/" + row.editionId;
+  row.slug
+    ? "/deployments/" + encodeURIComponent(row.slug)
+    : "/donk-toss/editions/" + row.editionId;
 const date = (value: string) =>
   new Date(value).toLocaleString(undefined, {
     month: "short",
@@ -16,6 +18,15 @@ const date = (value: string) =>
     timeZoneName: "short",
   });
 
+export function usePublicTournaments(edition?: string, link?: string) {
+  const sample = useSnapshot<Listing[]>("/api/donk-toss/directory", 15000);
+  if (sample.stale || sample.denied) return [];
+  return sample.value?.filter(
+    (r) =>
+      (!edition || r.editionId === edition) && (!link || r.linkId === link),
+  );
+}
+
 export function Archive({
   edition,
   link,
@@ -25,17 +36,14 @@ export function Archive({
   link?: string;
   embedded?: boolean;
 }) {
-  const sample = useSnapshot<Listing[]>("/api/donk-toss/directory", 15000);
-  const rows = sample.value?.filter(
-    (r) => (!edition || r.editionId === edition) && (!link || r.linkId === link),
-  );
-  if (sample.stale || sample.denied || !rows?.length) {
+  const rows = usePublicTournaments(edition, link);
+  if (!rows?.length) {
     if (embedded) return null;
     return (
       <div className="dt-archive">
         <a href="/donk-toss">← Donk Toss</a>
         <p>
-          {sample.stale || sample.denied || rows
+          {rows
             ? "No published tournaments available."
             : "Checking tournament schedule…"}
         </p>
@@ -54,7 +62,13 @@ export function Archive({
             <ChevronLeft className="inline" /> Furry Donk Toss · All editions
           </a>
         )}
-        <h2>{link ? first.edition : edition ? "Furry Donk Toss" : "Tournament archive"}</h2>
+        <h2>
+          {link
+            ? first.edition
+            : edition
+              ? "Furry Donk Toss"
+              : "Tournament archive"}
+        </h2>
         {link && (
           <a href={editionPath(first)}>
             Return to {first.edition} <ArrowRight className="inline" />
@@ -67,7 +81,9 @@ export function Archive({
         )}
       </div>
       {(["live", "upcoming", "completed"] as const).map((status) => {
-        const selected = groups.filter((group) => group.some((r) => r.status === status));
+        const selected = groups.filter((group) =>
+          group.some((r) => r.status === status),
+        );
         if (!selected.length) return null;
         if (status === "upcoming") selected.reverse();
         return (
@@ -87,20 +103,32 @@ export function Archive({
                     </h3>
                   )}
                   {ordered.map((r) => (
-                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-4">
+                    <div
+                      key={r.id}
+                      className="flex flex-wrap items-center justify-between gap-4"
+                    >
                       <div>
                         <h3>{r.title}</h3>
                         <p>
                           {date(r.start)} · {r.room}{" "}
-                          {r.signed ? "· Signed results" : status === "completed" ? "· Provisional" : ""}
+                          {r.signed
+                            ? "· Signed results"
+                            : status === "completed"
+                              ? "· Provisional"
+                              : ""}
                         </p>
                       </div>
                       <a className="dt-button" href={"/donk-toss/live/" + r.id}>
-                        {status === "completed" ? "Full results" : "Live Center"} <ArrowRight />
+                        {status === "completed"
+                          ? "Full results"
+                          : "Live Center"}{" "}
+                        <ArrowRight />
                       </a>
                     </div>
                   ))}
-                  {!link && !edition && <a href={editionPath(row)}>Visit edition</a>}
+                  {!link && !edition && (
+                    <a href={editionPath(row)}>Visit edition</a>
+                  )}
                 </article>
               );
             })}

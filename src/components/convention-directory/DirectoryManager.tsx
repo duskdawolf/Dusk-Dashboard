@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MediaLibraryPicker } from "@/components/media/MediaLibraryPicker";
+import { slugify } from "@/lib/event-records";
 import { EditionSchema } from "@/lib/convention-directory/model";
 
-const fields = [
-  ["edition_key", "Stable edition identity (keep unchanged after import)"],
+const primaryFields = [
+  ["edition_key", "Edition identity (generated automatically)"],
   ["name", "Edition name"],
   ["edition_year", "Year"],
   ["start_at", "Official start (ISO date/time)"],
@@ -15,6 +16,8 @@ const fields = [
   ["location", "City / region / country"],
   ["theme", "Edition theme"],
   ["website_url", "Official edition website"],
+];
+const additionalFields = [
   ["registration_url", "Registration link"],
   ["registration_info", "Registration information"],
   ["schedule_url", "Schedule link"],
@@ -25,6 +28,7 @@ const fields = [
   ["banner_url", "Official banner URL"],
   ["logo_url", "Official logo URL"],
 ];
+const fields = [...primaryFields, ...additionalFields];
 const blank = {
   edition_key: "",
   name: "",
@@ -44,6 +48,15 @@ export function DirectoryManager() {
     sources: [],
     candidates: [],
   });
+  function newEdition(owner: any) {
+    return {
+      ...blank,
+      edition_key: "manual:" + crypto.randomUUID(),
+      name: owner?.name || "",
+      website_url: owner?.official_url || null,
+      date_precision: "date_only",
+    };
+  }
   const [seriesId, setSeriesId] = useState("");
   const [series, setSeries] = useState<any>({
     name: "",
@@ -98,8 +111,9 @@ export function DirectoryManager() {
   function chooseSeries(id: string) {
     setCandidateId(null);
     setSeriesId(id);
+    const selected = data.series.find((s: any) => s.id === id);
     setSeries(
-      data.series.find((s: any) => s.id === id) || {
+      selected || {
         name: "",
         slug: "",
         official_url: "",
@@ -109,7 +123,8 @@ export function DirectoryManager() {
       },
     );
     setEditionId("");
-    setFacts(blank);
+    setFacts(newEdition(selected));
+    setSource(selected?.official_url || "");
     setConfirmed(false);
   }
   function chooseEdition(id: string) {
@@ -117,8 +132,8 @@ export function DirectoryManager() {
     setConfirmed(false);
     const row = data.editions.find((e: any) => e.id === id);
     if (!row) {
-      setFacts(blank);
-      setSource("");
+      setFacts(newEdition(series));
+      setSource(series.official_url || "");
       return;
     }
     const allowed = new Set([
@@ -157,6 +172,41 @@ export function DirectoryManager() {
   }
   const input =
     "w-full rounded-xl border border-white/10 bg-[#07101b] px-3 py-2 text-white";
+  function factInput([key, label]: string[]) {
+    const date =
+      facts.date_precision === "date_only" &&
+      (key === "start_at" || key === "end_at");
+    return (
+      <label key={key}>
+        {date ? (key === "start_at" ? "First day" : "Last day") : label}
+        <input
+          type={date ? "date" : key === "edition_year" ? "number" : "text"}
+          className={input}
+          value={date ? (facts[key] || "").slice(0, 10) : (facts[key] ?? "")}
+          onChange={(e) => {
+            const v = e.target.value;
+            setConfirmed(false);
+            setFacts({
+              ...facts,
+              ...(key === "start_at" &&
+              v &&
+              !facts.edition_year &&
+              /^\d{4}-/.test(v)
+                ? { edition_year: Number(v.slice(0, 4)) }
+                : {}),
+              [key]: !v
+                ? null
+                : date
+                  ? v + "T00:00:00Z"
+                  : key === "edition_year"
+                    ? Number(v)
+                    : v,
+            });
+          }}
+        />
+      </label>
+    );
+  }
   const official = data.editions.filter(
     (e: any) => e.verification_status === "official",
   );
@@ -198,10 +248,8 @@ export function DirectoryManager() {
         <div className="grid gap-3 sm:grid-cols-2">
           {[
             ["name", "Series name"],
-            ["slug", "Stable series slug"],
+
             ["official_url", "Approved official website"],
-            ["ingest_url", "Official refresh source URL"],
-            ["discovery_url", "Optional secondary discovery URL (review only)"],
           ].map(([key, label]) => (
             <label key={key}>
               {label}
@@ -215,36 +263,67 @@ export function DirectoryManager() {
             </label>
           ))}
         </div>
-        <label>
-          Source format
-          <select
-            className={input}
-            value={series.ingest_format}
-            onChange={(e) =>
-              setSeries({ ...series, ingest_format: e.target.value })
-            }
-          >
-            <option value="jsonld">
-              Official webpage with structured Event metadata
-            </option>
-            <option value="directory-json">Official directory JSON feed</option>
-          </select>
-        </label>
-        <label>
-          Secondary discovery format
-          <select
-            className={input}
-            value={series.discovery_format || "jsonld"}
-            onChange={(e) =>
-              setSeries({ ...series, discovery_format: e.target.value })
-            }
-          >
-            <option value="jsonld">
-              Webpage with structured Event metadata
-            </option>
-            <option value="directory-json">Directory JSON feed</option>
-          </select>
-        </label>
+        <details className="grid gap-3">
+          <summary className="cursor-pointer py-3 font-semibold text-dusk-aqua">
+            Advanced · Address and source settings
+          </summary>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              ["slug", "Series URL name"],
+              ["ingest_url", "Official refresh source URL"],
+              [
+                "discovery_url",
+                "Optional secondary discovery URL (review only)",
+              ],
+            ].map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <input
+                  className={input}
+                  placeholder={
+                    key === "slug" ? slugify(series.name) : undefined
+                  }
+                  value={series[key] ?? ""}
+                  onChange={(e) =>
+                    setSeries({ ...series, [key]: e.target.value })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <label>
+            Source format
+            <select
+              className={input}
+              value={series.ingest_format}
+              onChange={(e) =>
+                setSeries({ ...series, ingest_format: e.target.value })
+              }
+            >
+              <option value="jsonld">
+                Official webpage with structured Event metadata
+              </option>
+              <option value="directory-json">
+                Official directory JSON feed
+              </option>
+            </select>
+          </label>
+          <label>
+            Secondary discovery format
+            <select
+              className={input}
+              value={series.discovery_format || "jsonld"}
+              onChange={(e) =>
+                setSeries({ ...series, discovery_format: e.target.value })
+              }
+            >
+              <option value="jsonld">
+                Webpage with structured Event metadata
+              </option>
+              <option value="directory-json">Directory JSON feed</option>
+            </select>
+          </label>
+        </details>
         <label>
           <input
             type="checkbox"
@@ -277,7 +356,7 @@ export function DirectoryManager() {
                 action: "series",
                 ...(seriesId ? { id: seriesId } : {}),
                 name: series.name,
-                slug: series.slug,
+                slug: series.slug || slugify(series.name).slice(0, 200),
                 official_url: series.official_url,
                 ingest_url: series.ingest_url || null,
                 ingest_format: series.ingest_format,
@@ -285,7 +364,17 @@ export function DirectoryManager() {
                 discovery_url: series.discovery_url || null,
                 discovery_format: series.discovery_format || "jsonld",
               });
-              if (result) setSeriesId(result.id);
+              if (result) {
+                if (!seriesId) {
+                  setFacts(newEdition(series));
+                  setSource(series.official_url);
+                  setSeries({
+                    ...series,
+                    slug: series.slug || slugify(series.name).slice(0, 200),
+                  });
+                }
+                setSeriesId(result.id);
+              }
             }}
           >
             Save series
@@ -394,35 +483,26 @@ export function DirectoryManager() {
                 </option>
               ))}
           </select>
-          <p className="text-sm text-slate-400">
-            Use a stable identity for this occurrence (prefer its official
-            occurrence-specific URL). Different occurrences may share a year.
-            Retain the identity when dates change. Imported entries remain
-            unavailable for new deployments until verified.
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {fields.map(([key, label]) => (
-              <label key={key}>
-                {label}
-                <input
-                  className={input}
-                  disabled={key === "edition_key" && Boolean(editionId)}
-                  value={facts[key] ?? ""}
-                  onChange={(e) =>
-                    setFacts({
-                      ...facts,
-                      [key]:
-                        key === "edition_year"
-                          ? e.target.value
-                            ? Number(e.target.value)
-                            : null
-                          : e.target.value || null,
-                    })
-                  }
-                />
-              </label>
-            ))}
+            {primaryFields
+              .filter(([key]) => key !== "edition_key")
+              .map(factInput)}
           </div>
+          <details>
+            <summary className="cursor-pointer py-3 font-semibold text-dusk-aqua">
+              Official links, artwork and advanced details
+            </summary>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {additionalFields.map(factInput)}
+              {editionId ? (
+                <p className="ops-small break-all">
+                  Edition identity · {facts.edition_key}
+                </p>
+              ) : (
+                factInput(fields[0])
+              )}
+            </div>
+          </details>
           <label>
             Date precision
             <select
@@ -433,7 +513,11 @@ export function DirectoryManager() {
               }
             >
               {["unknown", "date_only", "exact"].map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>
+                  {v === "date_only"
+                    ? "Dates only"
+                    : v[0].toUpperCase() + v.slice(1)}
+                </option>
               ))}
             </select>
           </label>
@@ -445,7 +529,11 @@ export function DirectoryManager() {
               onChange={(e) => setFacts({ ...facts, status: e.target.value })}
             >
               {["scheduled", "postponed", "cancelled"].map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>
+                  {v === "date_only"
+                    ? "Dates only"
+                    : v[0].toUpperCase() + v.slice(1)}
+                </option>
               ))}
             </select>
           </label>
@@ -527,7 +615,7 @@ export function DirectoryManager() {
                 hotels: [
                   ...(facts.hotels ?? []),
                   {
-                    source_key: "",
+                    source_key: "manual:" + crypto.randomUUID(),
                     name: "",
                     role: "main",
                     source_url: source,
@@ -546,62 +634,67 @@ export function DirectoryManager() {
               onChange={(e) => setSource(e.target.value)}
             />
           </label>
-          {(facts.sources ?? []).map((s: any, index: number) => (
-            <div key={index} className="flex gap-2">
-              <input
-                aria-label="Fact or field name"
-                className={input}
-                value={s.field_name}
-                onChange={(e) =>
-                  setFacts({
-                    ...facts,
-                    sources: facts.sources.map((v: any, i: number) =>
-                      i === index ? { ...v, field_name: e.target.value } : v,
-                    ),
-                  })
-                }
-              />
-              <input
-                aria-label="Official fact source URL"
-                className={input}
-                value={s.url}
-                onChange={(e) =>
-                  setFacts({
-                    ...facts,
-                    sources: facts.sources.map((v: any, i: number) =>
-                      i === index ? { ...v, url: e.target.value } : v,
-                    ),
-                  })
-                }
-              />
-              <button
-                onClick={() =>
-                  setFacts({
-                    ...facts,
-                    sources: facts.sources.filter(
-                      (_: any, i: number) => i !== index,
-                    ),
-                  })
-                }
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-          <button
-            className="button-secondary"
-            onClick={() =>
-              setFacts({
-                ...facts,
-                sources: [
-                  ...(facts.sources ?? []),
-                  { field_name: "", url: "" },
-                ],
-              })
-            }
-          >
-            Add field source
-          </button>
+          <details>
+            <summary className="cursor-pointer py-3 font-semibold text-dusk-aqua">
+              Individual sources ({facts.sources?.length || 0})
+            </summary>
+            {(facts.sources ?? []).map((s: any, index: number) => (
+              <div key={index} className="flex gap-2">
+                <input
+                  aria-label="Fact or field name"
+                  className={input}
+                  value={s.field_name}
+                  onChange={(e) =>
+                    setFacts({
+                      ...facts,
+                      sources: facts.sources.map((v: any, i: number) =>
+                        i === index ? { ...v, field_name: e.target.value } : v,
+                      ),
+                    })
+                  }
+                />
+                <input
+                  aria-label="Official fact source URL"
+                  className={input}
+                  value={s.url}
+                  onChange={(e) =>
+                    setFacts({
+                      ...facts,
+                      sources: facts.sources.map((v: any, i: number) =>
+                        i === index ? { ...v, url: e.target.value } : v,
+                      ),
+                    })
+                  }
+                />
+                <button
+                  onClick={() =>
+                    setFacts({
+                      ...facts,
+                      sources: facts.sources.filter(
+                        (_: any, i: number) => i !== index,
+                      ),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button
+              className="button-secondary"
+              onClick={() =>
+                setFacts({
+                  ...facts,
+                  sources: [
+                    ...(facts.sources ?? []),
+                    { field_name: "", url: "" },
+                  ],
+                })
+              }
+            >
+              Add field source
+            </button>
+          </details>
           <label>
             <input
               type="checkbox"

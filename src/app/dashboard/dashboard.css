@@ -354,3 +354,20 @@ body:has(.ops-shell) {
     transition: none !important;
   }
 }
+.ops-scroll {
+  scroll-padding-block: 18px 88px;
+}
+.ops-scroll :is(input, textarea, select) {
+  max-width: 100%;
+  min-width: 0;
+  scroll-margin-block: 14px;
+}
+@media (max-width: 767px) {
+  .ops-shell:has(.ops-sheet[open]) .ops-tabs,
+  .ops-shell:has(:is(input, textarea):focus) .ops-tabs {
+    visibility: hidden;
+  }
+  .ops-scroll input[type="datetime-local"] {
+    width: 100%;
+  }
+}

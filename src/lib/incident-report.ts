@@ -1,3 +1,4 @@
+import { when } from "@/lib/deployments/presentation";
 import {
   createAdminSupabaseClient,
   supabaseAdminConfigured,
@@ -48,11 +49,14 @@ export async function getIncidentReport(
   if (!event) return null;
 
   const now = Date.now();
-  const boundary = new Date(event.endAt ?? event.startAt).valueOf();
+  const boundary =
+    (event.convention && when(event.convention).clock?.end) ??
+    new Date(event.endAt ?? event.startAt).valueOf();
   const lifecycle =
-    Number.isFinite(boundary) && boundary <= now
-      ? "case_study"
-      : "deployment";
+    Number.isFinite(boundary) && boundary <= now ? "case_study" : "deployment";
+
+  if (lifecycle === "deployment")
+    return { event, media: [], posts: [], lifecycle };
 
   const studies = await getCaseStudies();
 
@@ -84,44 +88,42 @@ export async function getIncidentReport(
         .order("sort_order", { ascending: true }),
       supabase
         .from("media")
-        .select("*")
+        .select("id,title,kind,url,alt_text,caption")
         .eq("event_id", event.id)
         .eq("published", true)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true }),
       supabase
         .from("posts")
-        .select("*, post_platforms(*, post_metrics(*))")
+        .select(
+          "id,title,master_caption,scheduled_at,approved_at,created_at,post_platforms(platform,status,post_url,post_metrics(captured_at,likes,comments,shares,saves,reach,impressions))",
+        )
         .eq("event_id", event.id)
         .eq("status", "published")
         .order("created_at", { ascending: false }),
     ]);
 
   const modern = (eventMedia ?? [])
-    .filter((row: any) => row.media?.published !== false)
+    .filter((row: any) => row.media?.published === true)
     .map((row: any) => ({
       id: row.media.id,
       title: row.media.title,
       kind: row.media.kind,
       url: row.media.url,
       altText: row.media.alt_text ?? undefined,
-      caption:
-        row.caption_override ??
-        row.media.caption ??
-        undefined,
+      caption: row.caption_override ?? row.media.caption ?? undefined,
     }));
 
-  const media =
-    modern.length
-      ? modern
-      : (legacyMedia ?? []).map((row: any) => ({
-          id: row.id,
-          title: row.title,
-          kind: row.kind,
-          url: row.url,
-          altText: row.alt_text ?? undefined,
-          caption: row.caption ?? undefined,
-        }));
+  const media = modern.length
+    ? modern
+    : (legacyMedia ?? []).map((row: any) => ({
+        id: row.id,
+        title: row.title,
+        kind: row.kind,
+        url: row.url,
+        altText: row.alt_text ?? undefined,
+        caption: row.caption ?? undefined,
+      }));
 
   return {
     event,
@@ -133,28 +135,27 @@ export async function getIncidentReport(
       title: row.title,
       caption: row.master_caption,
       publishedAt:
-        row.scheduled_at ??
-        row.approved_at ??
-        row.created_at ??
-        undefined,
-      platforms: (row.post_platforms ?? []).map((platform: any) => {
-        const latestMetric = [...(platform.post_metrics ?? [])].sort(
-          (a: any, b: any) =>
-            new Date(b.captured_at).getTime() -
-            new Date(a.captured_at).getTime(),
-        )[0];
+        row.scheduled_at ?? row.approved_at ?? row.created_at ?? undefined,
+      platforms: (row.post_platforms ?? [])
+        .filter((p: any) => p.status === "published")
+        .map((platform: any) => {
+          const latestMetric = [...(platform.post_metrics ?? [])].sort(
+            (a: any, b: any) =>
+              new Date(b.captured_at).getTime() -
+              new Date(a.captured_at).getTime(),
+          )[0];
 
-        return {
-          platform: platform.platform,
-          url: platform.post_url ?? undefined,
-          likes: latestMetric?.likes ?? undefined,
-          comments: latestMetric?.comments ?? undefined,
-          shares: latestMetric?.shares ?? undefined,
-          saves: latestMetric?.saves ?? undefined,
-          reach: latestMetric?.reach ?? undefined,
-          impressions: latestMetric?.impressions ?? undefined,
-        };
-      }),
+          return {
+            platform: platform.platform,
+            url: platform.post_url ?? undefined,
+            likes: latestMetric?.likes ?? undefined,
+            comments: latestMetric?.comments ?? undefined,
+            shares: latestMetric?.shares ?? undefined,
+            saves: latestMetric?.saves ?? undefined,
+            reach: latestMetric?.reach ?? undefined,
+            impressions: latestMetric?.impressions ?? undefined,
+          };
+        }),
     })),
   };
 }
