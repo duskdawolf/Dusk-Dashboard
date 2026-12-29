@@ -1,24 +1,67 @@
 "use client";
 
 import { useState } from "react";
+import { localTime, timeZone, when } from "@/lib/deployments/presentation";
+import { localInput, sessionTime, zoneLabel, type Edition } from "@/lib/donk-toss/schedule";
 import type { SessionRules } from "@/lib/donk-toss/scoring";
 import type { Snapshot } from "@/lib/donk-toss/tournament";
 
 type RosterRow = { alias: string; consent: boolean; checkedIn: boolean; withdrawn: boolean };
 type Stages = SessionRules["stages"];
-const localTime = (value?: string | null) => {
-  if (!value) return "";
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
+function useSessionTime(zone: string, original?: string | null) {
+  const [value, setValue] = useState(() => localInput(original, zone));
+  const [choice, setChoice] = useState(original);
+  const result = sessionTime(value, zone, choice);
+  return { ...result, value, setValue, setChoice };
+}
+
+function TimeInput({ field, name }: { field: ReturnType<typeof useSessionTime>; name: "start" | "end" }) {
+  return (
+    <div className="grid content-start gap-2">
+      <label className="form-label">
+        Verified {name}
+        <input
+          className="form-input"
+          type="datetime-local"
+          name={name}
+          value={field.value}
+          onChange={(e) => field.setValue(e.target.value)}
+        />
+      </label>
+      {field.choices.length > 1 && (
+        <select
+          className="form-input"
+          aria-label={name + " clock offset"}
+          value={
+            field.choices.find(
+              (c) => field.iso && Math.abs(Date.parse(c.iso) - Date.parse(field.iso)) < 60000,
+            )?.iso ?? ""
+          }
+          onChange={(e) => field.setChoice(e.target.value)}
+        >
+          <option disabled value="">
+            Choose time
+          </option>
+          {field.choices.map((c) => (
+            <option key={c.iso} value={c.iso}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
 
 export function DrawEditor({
   current,
+  edition,
   defaults,
   link,
   send,
 }: {
   current: Omit<Snapshot, "actions"> | null;
+  edition: Edition;
   defaults: Stages;
   link: string;
   send: (command: object) => void;
@@ -30,8 +73,9 @@ export function DrawEditor({
   const details = setup?.schedule ?? current?.session;
   const stages = draft?.stages ?? draw?.rules.stages ?? t?.rules?.stages ?? defaults;
   const [edited, setEdited] = useState(false);
-  const [start, setStart] = useState(localTime(details?.starts_at));
-  const [end, setEnd] = useState(localTime(details?.ends_at));
+  const zone = timeZone(edition.timezone);
+  const start = useSessionTime(zone, details?.starts_at);
+  const end = useSessionTime(zone, details?.ends_at);
   const [paste, setPaste] = useState(draft?.paste ?? "");
   const [players, setPlayers] = useState<RosterRow[]>(
     () =>
@@ -64,13 +108,18 @@ export function DrawEditor({
   );
   const duplicate = (i: number) => names[i] && names.indexOf(names[i]) !== i;
   const checked = players.filter((p) => p.checkedIn && !p.withdrawn).length;
-  const timeError = start && end && new Date(end) <= new Date(start);
+  const timeError =
+    start.error ||
+    end.error ||
+    (start.iso && end.iso && Date.parse(end.iso) <= Date.parse(start.iso)
+      ? "Choose an end time after the start."
+      : "");
   function previewRequirement() {
     if (paste.trim()) return "add the pasted names to the roster.";
     if (names.some((_, i) => duplicate(i))) return "disambiguate duplicate names.";
     if (checked < 2) return "check in at least two players.";
     if (players.some((p) => !p.checkedIn && !p.withdrawn)) return "check in or withdraw each player.";
-    if (!start || !end) return "set both session times.";
+    if (!start.iso || !end.iso) return "set both session times.";
   }
   const needs = previewRequirement();
   const review = draw && !editing;
@@ -81,8 +130,7 @@ export function DrawEditor({
         <div className="eyebrow">Review · Private · {draw.seeding} seeds</div>
         <h2 className="text-2xl font-black">{draw.schedule.title}</h2>
         <p>
-          {new Date(draw.schedule.starts_at).toLocaleString()} –{" "}
-          {new Date(draw.schedule.ends_at).toLocaleString()}
+          {localTime(draw.schedule.starts_at, zone)} – {localTime(draw.schedule.ends_at, zone)}
           {" · "}
           {draw.schedule.room} · Audience {draw.schedule.audience}
         </p>
@@ -157,8 +205,8 @@ export function DrawEditor({
             title: field("title"),
             room: field("room"),
             audience: field("audience"),
-            starts_at: start ? new Date(start).toISOString() : null,
-            ends_at: end ? new Date(end).toISOString() : null,
+            starts_at: start.iso,
+            ends_at: end.iso,
           },
           stages: { preliminary: rules("preliminary"), final: rules("final") },
         });
@@ -168,7 +216,7 @@ export function DrawEditor({
         <h2 className="text-xl font-black">Tournament setup</h2>
         {!t?.draw_id && <p className="mt-1 text-slate-300">Only a name is needed to save a private draft.</p>}
         <p className="mt-1 text-sm text-slate-300">
-          Single elimination · Times in {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          {when(edition).label} · {zoneLabel(edition)}
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -187,26 +235,8 @@ export function DrawEditor({
           Room
           <input className="form-input" name="room" maxLength={240} defaultValue={details?.room ?? ""} />
         </label>
-        <label className="form-label">
-          Verified start
-          <input
-            className="form-input"
-            type="datetime-local"
-            name="start"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </label>
-        <label className="form-label">
-          Verified end
-          <input
-            className="form-input"
-            type="datetime-local"
-            name="end"
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </label>
+        <TimeInput name="start" field={start} />
+        <TimeInput name="end" field={end} />
         <label className="form-label">
           Audience
           <select className="form-input" name="audience" defaultValue={details?.audience ?? "pending"}>
@@ -247,35 +277,40 @@ export function DrawEditor({
           </select>
         </label>
       </div>
-      {Object.entries(stages).map(([stage, r]) => (
-        <fieldset key={stage} className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <legend className="mb-2 font-bold capitalize">{stage}</legend>
-          {(["target", "margin", "skunk"] as const).map((k) => (
-            <label className="form-label capitalize" key={k}>
-              {k}
+      <details className="space-y-4">
+        <summary className="cursor-pointer py-3 font-semibold text-dusk-aqua">
+          Scoring rules · Single elimination
+        </summary>
+        {Object.entries(stages).map(([stage, r]) => (
+          <fieldset key={stage} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <legend className="mb-2 font-bold capitalize">{stage}</legend>
+            {(["target", "margin", "skunk"] as const).map((k) => (
+              <label className="form-label capitalize" key={k}>
+                {k}
+                <input
+                  className="form-input"
+                  type="number"
+                  required
+                  name={stage + k}
+                  min="1"
+                  defaultValue={r[k]}
+                />
+              </label>
+            ))}
+            <label className="form-label">
+              Minutes · 0 untimed
               <input
                 className="form-input"
                 type="number"
+                min="0"
                 required
-                name={stage + k}
-                min="1"
-                defaultValue={r[k]}
+                name={stage + "time"}
+                defaultValue={(r.clockMs ?? 0) / 60000}
               />
             </label>
-          ))}
-          <label className="form-label">
-            Minutes · 0 untimed
-            <input
-              className="form-input"
-              type="number"
-              min="0"
-              required
-              name={stage + "time"}
-              defaultValue={(r.clockMs ?? 0) / 60000}
-            />
-          </label>
-        </fieldset>
-      ))}
+          </fieldset>
+        ))}
+      </details>
       <h3 className="text-xl font-black">Roster · {checked} checked in</h3>
       <label className="form-label">
         Public-safe names, one per line
@@ -339,7 +374,7 @@ export function DrawEditor({
       <div className="tournament-actions z-10 rounded-2xl border border-dusk-line bg-dusk-panel p-2 shadow-dusk">
         <div role="status" className="px-1 text-sm">
           {timeError ? (
-            <p className="mb-2 text-amber-200">Choose an end time after the start.</p>
+            <p className="mb-2 text-amber-200">{timeError}</p>
           ) : draft && !edited ? (
             <p className="mb-2 text-dusk-aqua">Draft saved privately</p>
           ) : draw && !t?.draw_id ? (

@@ -2,6 +2,21 @@
 
 **Status: CURRENT — Alpha v31.2.**
 
+## Data ownership for workflow changes
+
+Prefer a live read through the existing foreign key whenever a screen needs known information. Before adding a field or editor, identify its owner and check whether another screen already edits it. Multiple entry points should open the same record. Treat an unavailable lookup as unknown. Never infer permission, activation or publication from a failed read.
+
+| Source | Facts owned here | Reuse |
+| --- | --- | --- |
+| Convention series | Permanent identity, name, official site | Directory and edition discovery |
+| Convention edition | Official dates, date precision, venue, timezone | [Planning views](../src/lib/deployments/plan-facts.ts), public landing pages and tournament clocks |
+| Personal event and prep | Deployment title, attendance, logistics, tasks and budget | Dashboard and Deployment Ops |
+| Project and edition link | Permanent project identity and edition-specific activation, access and visibility | [Tournament entry points](features/donk-toss-operations.md) |
+| Session | Tournament title, confirmed time, room, audience, publication and referee assignments through session_referees | Operator, referee and eligible spectator views |
+| Tournament and action journal | Private setup, draw, scoring and decisions | All tournament displays and recovery |
+
+Existing event columns still contain some values copied at activation. For verified conventions, prefer the edition on reads. Preserve explicitly approved snapshots, such as a pinned ruleset or publishing receipt. Resolve access at the server before returning any contextual data.
+
 ## Runtime
 
 One Next.js App Router application serves the public website, authenticated operations dashboard, API routes and authentication callbacks. React client components call same-application endpoints; server components and handlers use Supabase clients and domain helpers. There is no separate worker service or Supabase Edge Function implementation in this checkout.

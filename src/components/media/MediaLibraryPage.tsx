@@ -23,16 +23,17 @@ export function MediaLibraryPage() {
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/alpha91/media", {
         method: "POST",
-        body: new FormData(event.currentTarget),
+        body: new FormData(form),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Upload failed.");
-      event.currentTarget.reset();
+      form.reset();
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");

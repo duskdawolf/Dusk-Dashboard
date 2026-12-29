@@ -1,3 +1,8 @@
+import {
+  editionFields,
+  planFacts,
+  planTiming,
+} from "@/lib/deployments/plan-facts";
 import { conventionForDeployment } from "@/lib/convention-directory/server";
 import { NextRequest, NextResponse } from "next/server";
 import { alpha7ErrorResponse, requireAlpha7Admin } from "@/lib/alpha7/auth";
@@ -34,7 +39,7 @@ export async function GET(request: NextRequest) {
 
     const { data: events, error: eventsError } = await supabase
       .from("events")
-      .select("*")
+      .select(`*,${editionFields}`)
       .or(`owner_user_id.eq.${user.id},owner_user_id.is.null`)
       .order("start_at", { ascending: true });
 
@@ -77,13 +82,22 @@ export async function GET(request: NextRequest) {
       mediaCounts.set(row.event_id, (mediaCounts.get(row.event_id) ?? 0) + 1);
     }
 
-    let items = (events ?? []).map((event) => ({
-      event,
-      lifecycle: eventIsPast(event) ? "past" : "upcoming",
-      prep: prepMap.get(event.id) ?? null,
-      caseStudy: caseMap.get(event.id) ?? null,
-      mediaCount: mediaCounts.get(event.id) ?? 0,
-    }));
+    let items = (events ?? []).map((row) => {
+      const event = planFacts(row);
+      const timing = planTiming(event);
+      const past =
+        event.convention_edition_id && timing.clock
+          ? timing.clock.end < Date.now()
+          : eventIsPast(row);
+      return {
+        event,
+        dateLabel: event.convention_edition_id ? timing.label : null,
+        lifecycle: past ? "past" : "upcoming",
+        prep: prepMap.get(event.id) ?? null,
+        caseStudy: caseMap.get(event.id) ?? null,
+        mediaCount: mediaCounts.get(event.id) ?? 0,
+      };
+    });
 
     if (scope === "past") {
       items = items.filter((item) => item.lifecycle === "past");
@@ -103,6 +117,7 @@ export async function GET(request: NextRequest) {
       items = items.filter((item) => {
         const haystack = [
           item.event.title,
+          item.event.conventionName,
           item.event.location,
           item.event.description,
           ...(item.event.tags ?? []),

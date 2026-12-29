@@ -149,7 +149,10 @@ export function Alpha8WorkspaceEditor(props: Props) {
   const [changeEdition, setChangeEdition] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
   const creating = !props.record;
+  const repeatable =
+    creating && ["task", "packing", "cost"].includes(props.mode);
   const [hotel, setHotel] = useState("");
   const selectedHotel = props.hotels?.find((h) => h.source_key === hotel);
 
@@ -160,11 +163,18 @@ export function Alpha8WorkspaceEditor(props: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const again =
+      repeatable &&
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+        "another";
     setBusy(true);
     setError("");
+    setSaved("");
 
     try {
-      const data = new FormData(event.currentTarget);
+      const data = new FormData(form);
       let values: Record<string, unknown> = {};
 
       switch (props.mode) {
@@ -327,7 +337,11 @@ export function Alpha8WorkspaceEditor(props: Props) {
       if (!res.ok) throw new Error(json.error ?? "Could not save changes.");
 
       await props.onSaved();
-      props.onClose();
+      if (again) {
+        form.reset();
+        setSaved("Added " + (values.title || values.label || "budget item"));
+        form.querySelector("input")?.focus();
+      } else props.onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save changes.");
     } finally {
@@ -957,6 +971,11 @@ export function Alpha8WorkspaceEditor(props: Props) {
           </>
         ) : null}
 
+        {saved && (
+          <p className="break-words text-dusk-aqua" role="status">
+            {saved}
+          </p>
+        )}
         {error ? (
           <div className="rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">
             {error}
@@ -978,13 +997,15 @@ export function Alpha8WorkspaceEditor(props: Props) {
             ) : null}
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={props.onClose}
-              className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-black text-slate-300"
-            >
-              Cancel
-            </button>
+            {!repeatable && (
+              <button
+                type="button"
+                onClick={props.onClose}
+                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-black text-slate-300"
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="submit"
               disabled={busy}
@@ -992,6 +1013,16 @@ export function Alpha8WorkspaceEditor(props: Props) {
             >
               {busy ? "Saving…" : creating ? "Add" : "Save"}
             </button>
+            {repeatable && (
+              <button
+                type="submit"
+                value="another"
+                className="ops-quiet"
+                disabled={busy}
+              >
+                Add another
+              </button>
+            )}
           </div>
         </div>
       </form>

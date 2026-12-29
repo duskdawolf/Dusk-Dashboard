@@ -74,6 +74,9 @@ export function WorkspaceSheet(props: {
       </div>
       <div
         className="ops-scroll"
+        onReset={() => {
+          dirty.current = false;
+        }}
         onChange={() => {
           dirty.current = true;
         }}

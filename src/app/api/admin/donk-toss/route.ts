@@ -1,4 +1,5 @@
 import { publicTournamentsEnabled } from "@/lib/donk-toss/publication";
+import type { TournamentLink } from "@/lib/donk-toss/schedule";
 import { z } from "zod";
 import { getDashboardUser } from "@/lib/auth";
 import { createUserSupabaseClient } from "@/lib/supabase/server";
@@ -9,7 +10,7 @@ const query = z.union([
   z.strictObject({ editionId: z.uuid() }),
   z.strictObject({ linkId: z.uuid() }),
   z.strictObject({ sessionId: z.uuid() }),
-  z.strictObject({ search: z.string().trim().max(100).default("") }),
+  z.strictObject({ search: z.string().trim().max(100).optional() }),
 ]);
 
 export async function GET(request: Request) {
@@ -47,35 +48,67 @@ export async function GET(request: Request) {
         }
         return [{ matchId: m.id, assignment: grant.assignment, undo: active.at(-1) }];
       });
-      return reply({ ...rest, controls, started: actions.length > 0 });
+      return reply({
+        ...rest,
+        operatorId: user.id,
+        canAssign: user.role === "admin",
+        controls,
+        started: actions.length > 0,
+      });
     }
     const db = await createUserSupabaseClient();
-    const eligible = db
-      .from("public_convention_editions")
-      .select("id,name,start_at")
-      .eq("status", "scheduled")
-      .not("start_at", "is", null);
+    const eligible = () =>
+      db
+        .from("public_convention_editions")
+        .select("id,name,start_at,end_at,timezone,date_precision")
+        .eq("status", "scheduled")
+        .not("verified_at", "is", null)
+        .not("start_at", "is", null);
+    const editionId = "editionId" in q ? q.editionId : undefined;
+    const search = "search" in q ? q.search : undefined;
     const [project, editions] = await Promise.all([
       db.from("projects").select("id,name").eq("slug", "donk-toss").eq("status", "active").maybeSingle(),
-      "editionId" in q
-        ? eligible.eq("id", q.editionId)
-        : eligible.ilike("search_text", "%" + q.search + "%").order("start_at", { ascending: false }).limit(100),
+      editionId
+        ? eligible().eq("id", editionId)
+        : eligible()
+            .ilike("search_text", "%" + (search ?? "") + "%")
+            .order("start_at", { ascending: false })
+            .limit(100),
     ]);
     if (project.error || editions.error) throw project.error || editions.error;
-    let activeLinkId: string | null = null;
-    if ("editionId" in q && editions.data.length && project.data) {
-      // The caller's RLS scope limits editors to their own active assignments.
-      const active = await db.from("project_deployments")
-        .select("id")
+    const active: TournamentLink[] = [];
+    // Only the landing page and the edition shortcut need the operator's links.
+    // The authenticated client applies both assignment and session RLS.
+    if (project.data && search === undefined && (!editionId || editions.data.length)) {
+      let query = db
+        .from("project_deployments")
+        .select("id,edition_id,sessions(id,title,starts_at,room,submission,audience,visibility)")
         .eq("project_id", project.data.id)
-        .eq("edition_id", q.editionId)
         .eq("active", true)
-        .maybeSingle();
-      if (active.error) throw active.error;
-      activeLinkId = active.data?.id ?? null;
+        .order("starts_at", { referencedTable: "sessions", nullsFirst: false })
+        .order("title", { referencedTable: "sessions" })
+        .order("id", { referencedTable: "sessions" });
+      if (editionId) query = query.eq("edition_id", editionId);
+      const links = await query;
+      if (links.error) throw links.error;
+      // Active editions can be outside the first page of directory search.
+      const byId = new Map(editions.data.map((e) => [e.id, e]));
+      const missing = links.data.map((l) => l.edition_id).filter((id) => !byId.has(id));
+      if (missing.length) {
+        const more = await eligible().in("id", missing);
+        if (more.error) throw more.error;
+        for (const e of more.data) byId.set(e.id, e);
+      }
+      for (const link of links.data) {
+        const edition = byId.get(link.edition_id);
+        if (edition) active.push({ id: link.id, edition, sessions: link.sessions });
+      }
+      active.sort(
+        (a, b) => Date.parse(a.edition.start_at) - Date.parse(b.edition.start_at) || a.id.localeCompare(b.id),
+      );
     }
     return reply({
-      activeLinkId,
+      active,
       project: project.data,
       editions: editions.data,
       canSetVisibility: user.role === "admin",

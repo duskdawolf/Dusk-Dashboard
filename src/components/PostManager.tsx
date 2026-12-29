@@ -832,7 +832,7 @@ export function PostManager({
 
   return (
     <div className="space-y-8">
-      <section className="panel">
+      <section className="panel scroll-mt-20" id="compose">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div>
             <div className="eyebrow">Dusk Industries Social Command Center</div>
@@ -840,10 +840,7 @@ export function PostManager({
               {editingId ? "Edit Publishing Plan" : "Compose Publishing Plan"}
             </h1>
             <p className="mt-3 max-w-3xl text-slate-400">
-              Draft here, review with Chaos, approve deliberately, schedule intentionally. In v26 Alpha 5
-              Telegram, X, Instagram, and Bluesky are live. Scheduled
-              live-provider jobs can leave Dusk Industries when the Make
-              dispatcher runs; Snapchat is postponed.
+              Save a draft or ask Chaos to review it. Approved posts go out at each destination’s scheduled time.
             </p>
           </div>
 

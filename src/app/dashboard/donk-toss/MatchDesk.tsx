@@ -1,17 +1,19 @@
 "use client";
 
+import { localTime } from "@/lib/deployments/presentation";
 import { MatchReview } from "./MatchReview";
 import type { Workspace } from "./TournamentControl";
 
 type Props = {
   current: Workspace;
+  zone: string;
   publicEnabled: boolean;
   courtAction: (body: object) => void;
   send: (command: object) => void;
   projectAction: (command: object) => void;
 };
 
-export function MatchDesk({ publicEnabled, current, send, projectAction, courtAction }: Props) {
+export function MatchDesk({ zone, publicEnabled, current, send, projectAction, courtAction }: Props) {
   const { session, courts, matches, players } = current;
   const t = current.tournament!;
   const name = (id: string | null) => players.find((p) => p.id === id)?.alias ?? "TBD";
@@ -35,9 +37,15 @@ export function MatchDesk({ publicEnabled, current, send, projectAction, courtAc
         </div>
         {!publicEnabled && <p className="text-amber-200">Private operations · Public coverage locked</p>}
         <h2 className="text-2xl font-black">{session.title}</h2>
+        <p>{[localTime(session.starts_at, zone), session.room].filter(Boolean).join(" · ")}</p>
         <p>
-          {players.length} competitors · {session.audience} · Schedule {session.visibility} · Broadcast{" "}
-          {t.broadcast ? "enabled" : "off"}
+          {players.length} competitors ·{" "}
+          {session.audience === "all"
+            ? "All ages"
+            : session.audience === "restricted"
+              ? "Restricted"
+              : "Audience pending"}{" "}
+          · Schedule {session.visibility} · Broadcast {t.broadcast ? "enabled" : "off"}
         </p>
         <p className="text-sm text-slate-300">
           Public coverage requires a public project, active public link and published all-ages session.
@@ -109,46 +117,90 @@ export function MatchDesk({ publicEnabled, current, send, projectAction, courtAc
               {game && (
                 <p>
                   Match {game.slot} · {name(game.a)} vs {name(game.b)} ·{" "}
-                  {new Date(game.updated_at).toLocaleTimeString()}
+                  {new Date(game.updated_at).toLocaleTimeString("en-US", {
+                    timeZone: zone,
+                    timeZoneName: "short",
+                  })}
                 </p>
               )}
-              <p className="break-all text-sm">Referee · {referee ?? "Unassigned"}</p>
-              {!locked && (
-                <form
-                  className="space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const refereeId = String(new FormData(e.currentTarget).get("referee")).trim();
-                    projectAction({ action: "assignReferee", sessionId: session.id, court, refereeId });
-                  }}
+              <p className="text-sm">
+                Referee · {referee === current.operatorId ? "You" : referee ? "Assigned" : "Unassigned"}
+              </p>
+              {!locked && referee === current.operatorId && (
+                <a
+                  className="ops-main"
+                  href={"/donk-toss/referee?" + new URLSearchParams({ sessionId: session.id, court })}
                 >
-                  <input
-                    className="form-input"
-                    aria-label={"Referee for court " + court}
-                    name="referee"
-                    placeholder="Referee profile UUID"
-                    required
-                  />
-                  <button className="button-secondary">
-                    {referee ? "Replace referee" : "Assign referee"}
-                  </button>
-                  {referee && (
-                    <button
-                      type="button"
-                      className="ml-3"
-                      onClick={() =>
-                        projectAction({
-                          action: "revokeReferee",
-                          sessionId: session.id,
-                          court,
-                          refereeId: referee,
-                        })
-                      }
-                    >
-                      Revoke
+                  Open remote · Court {court}
+                </a>
+              )}
+              {!locked && current.canAssign && !referee && (
+                <button
+                  className="ops-main"
+                  onClick={() =>
+                    projectAction({
+                      action: "assignReferee",
+                      sessionId: session.id,
+                      court,
+                      refereeId: current.operatorId,
+                    })
+                  }
+                >
+                  Assign me · Court {court}
+                </button>
+              )}
+              {!locked && current.canAssign && (
+                <details>
+                  <summary className="cursor-pointer py-3 text-dusk-aqua">
+                    Manage referee · Court {court}
+                  </summary>
+                  {referee && <p className="break-all text-sm">{referee}</p>}
+                  <form
+                    className="space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const refereeId = String(new FormData(e.currentTarget).get("referee")).trim();
+                      if (
+                        referee &&
+                        !confirm(
+                          "Replace the referee for court " +
+                            court +
+                            "? Their current remote will lose access.",
+                        )
+                      )
+                        return;
+                      projectAction({ action: "assignReferee", sessionId: session.id, court, refereeId });
+                    }}
+                  >
+                    <input
+                      className="form-input"
+                      aria-label={"Referee for court " + court}
+                      name="referee"
+                      placeholder="Referee profile UUID"
+                      required
+                    />
+                    <button className="button-secondary">
+                      {referee ? "Replace referee" : "Assign referee"}
                     </button>
-                  )}
-                </form>
+                    {referee && (
+                      <button
+                        type="button"
+                        className="ml-3"
+                        onClick={() =>
+                          confirm("Revoke access to court " + court + "?") &&
+                          projectAction({
+                            action: "revokeReferee",
+                            sessionId: session.id,
+                            court,
+                            refereeId: referee,
+                          })
+                        }
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </form>
+                </details>
               )}
             </div>
           );

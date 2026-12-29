@@ -11,6 +11,15 @@ Choose **Find a convention** from Overview, Events or the Directory, or **Add** 
 - For an event outside the Directory, use **Meetup or other event**. Historical entry stays under **Add past event** in Events.
 - The workspace has quick actions for tasks, packing, hotel and costs. Details holds less frequent options. A task or packing row can be checked or reopened. The two record types and current readiness calculation are preserved.
 
+## Daily shortcuts
+
+- **Add another** saves the current task, packing item or expense in the same workspace, then clears the form for the next entry. **Add** saves and closes. Hide completed tasks and packing to see what remains. These controls leave hierarchies and readiness weights intact.
+- **Draft post** opens the existing Social Ops editor with the deployment selected. No content, approval or job is created by the link. **View public page** opens the existing published deployment.
+- The dashboard, Deployment Ops picker and Events list [read verified dates and locations](../../src/lib/deployments/plan-facts.ts) through the edition foreign key. A Directory correction takes effect on the next read. Date-only editions run through the final local day. The deployment owns its custom title. Unverified and independent events retain their own facts.
+- An authorized operator can open any saved [Donk Toss session](donk-toss-operations.md) directly under its edition. The same session IDs work from the global Donk Toss menu. No personal deployment is required to use that menu.
+
+These shortcuts need no new database migration. Reverting the application leaves saved records in place.
+
 ## Next deployment and event forms
 
 Overview shows the next current or upcoming plan using the linked verified edition. The countdown respects the local convention day. The card and deployment workspace share one task ranking. Overdue work comes first, followed by required work, earliest due date, in-progress status, sort order and ID. Completed, skipped and parent tasks are excluded. **Done** uses the existing owner-checked task update and refreshes Overview. Readiness weights, Next Stop ordering and automation are unchanged.

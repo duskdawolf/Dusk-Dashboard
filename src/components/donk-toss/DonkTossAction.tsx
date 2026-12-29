@@ -2,38 +2,39 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { TournamentLink } from "@/lib/donk-toss/schedule";
+import { TournamentShortcuts } from "./TournamentShortcuts";
 
 export function DonkTossAction({ editionId }: { editionId: string }) {
-  const [action, setAction] = useState<{ href: string; label: string }>();
+  const [action, setAction] = useState<TournamentLink | "setup" | "retry">();
   useEffect(() => {
     const controller = new AbortController();
-    const query = new URLSearchParams({ editionId });
     async function load() {
-      const response = await fetch("/api/admin/donk-toss?" + query, {
+      const response = await fetch("/api/admin/donk-toss?" + new URLSearchParams({ editionId }), {
         cache: "no-store",
         signal: controller.signal,
       });
-      if (!response.ok) return;
-      const { editions, activeLinkId, canSetVisibility } = await response.json();
-      if (editions[0]?.id !== editionId) return;
-      if (activeLinkId) {
-        setAction({ href: "/dashboard/donk-toss?linkId=" + activeLinkId, label: "Manage Donk Toss" });
-      } else if (canSetVisibility) {
-        setAction({ href: "/dashboard/donk-toss?" + query, label: "Set Up Donk Toss" });
-      }
+      if (!response.ok) throw new Error();
+      const { editions, active, canSetVisibility } = await response.json();
+      if (controller.signal.aborted || editions[0]?.id !== editionId) return;
+      setAction(active[0] ?? (canSetVisibility ? "setup" : undefined));
     }
-    // A failed lookup must never be interpreted as an inactive deployment.
-    void load().catch(() => {});
+    void load().catch(() => {
+      if (!controller.signal.aborted) setAction("retry");
+    });
     return () => controller.abort();
   }, [editionId]);
 
   if (!action) return null;
+  if (typeof action === "string")
+    return (
+      <Link href={"/dashboard/donk-toss?editionId=" + editionId} className="ops-quiet">
+        {action === "setup" ? "Set Up Donk Toss" : "Check Donk Toss access"}
+      </Link>
+    );
   return (
-    <Link
-      href={action.href}
-      className="inline-flex min-h-11 items-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 px-4 text-sm font-semibold text-cyan-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
-    >
-      {action.label}
-    </Link>
+    <div className="w-full min-w-0">
+      <TournamentShortcuts link={action} compact />
+    </div>
   );
 }

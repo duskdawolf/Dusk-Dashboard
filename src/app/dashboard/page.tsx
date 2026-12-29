@@ -2,7 +2,12 @@ import { Countdown } from "@/components/deployments/Countdown";
 import { TaskShortcut } from "@/components/deployments/TaskShortcut";
 import { plannerAllowed } from "@/lib/deployments/activation";
 import { nextTask } from "@/lib/deployments/next-task";
-import { when, timeZone } from "@/lib/deployments/presentation";
+import {
+  editionFields,
+  planFacts,
+  planTiming,
+} from "@/lib/deployments/plan-facts";
+import { timeZone } from "@/lib/deployments/presentation";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -28,10 +33,9 @@ export default async function DashboardPage() {
   const [events, preps, media, posts] = await Promise.all([
     db
       .from("events")
-      .select(
-        "id,title,start_at,end_at,location,convention_editions(start_at,end_at,date_precision,timezone,status,location,venue_name,verification_status)",
-        { count: "exact" },
-      )
+      .select(`id,title,start_at,end_at,location,${editionFields}`, {
+        count: "exact",
+      })
       .or(own)
       .order("start_at"),
     db
@@ -46,13 +50,10 @@ export default async function DashboardPage() {
       const prep = preps.data?.find((p) => p.event_id === event.id);
       if (!prep || ["complete", "completed", "cancelled"].includes(prep.status))
         return [];
-      const joined = event.convention_editions;
-      const edition = Array.isArray(joined) ? joined[0] : joined;
-      const facts =
-        edition?.verification_status === "official" ? edition : event;
-      const timing = when(facts);
+      const facts = planFacts(event);
+      const timing = planTiming(facts);
       return timing.clock && timing.clock.end >= Date.now()
-        ? [{ event, prep, timing, clock: timing.clock, edition }]
+        ? [{ event: facts, prep, timing, clock: timing.clock }]
         : [];
     })
     .sort(
@@ -61,8 +62,7 @@ export default async function DashboardPage() {
     )[0];
   const upcoming = next?.event,
     prep = next?.prep;
-  const place =
-    next?.edition?.location || upcoming?.location || next?.edition?.venue_name;
+  const place = upcoming?.location;
   const tasks =
     prep && plannerAllowed(user.email)
       ? await db
@@ -75,7 +75,7 @@ export default async function DashboardPage() {
     ? new Date(task.due_at).toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
-        timeZone: timeZone(next?.edition?.timezone || "America/New_York"),
+        timeZone: timeZone(upcoming?.timezone || "America/New_York"),
       })
     : "";
   const modules = [

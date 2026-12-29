@@ -130,6 +130,7 @@ export function Alpha8ConventionWorkspace() {
   const summary = loaded?.prep?.id === selected ? loaded : null;
   const sequence = useRef(0);
   const [saving, setSaving] = useState(false);
+  const [remaining, setRemaining] = useState(false);
   const [notice, setNotice] = useState("");
   const currentOption = useMemo(
     () => options.find((option) => option.id === selected) ?? null,
@@ -212,6 +213,7 @@ export function Alpha8ConventionWorkspace() {
     if (!selected) return;
     setError("");
     setNotice("");
+    setRemaining(false);
     let live = true;
     loadSummary(selected).catch((e) => {
       if (live) {
@@ -391,6 +393,22 @@ export function Alpha8ConventionWorkspace() {
           <Link className="ops-quiet" href="/dashboard/events">
             Events
           </Link>
+          {summary && (
+            <Link
+              className="ops-quiet"
+              href={"/dashboard/posts?eventId=" + summary.event.id + "#compose"}
+            >
+              Draft post
+            </Link>
+          )}
+          {summary?.event?.published && summary.event.slug && (
+            <Link
+              className="ops-quiet"
+              href={"/deployments/" + encodeURIComponent(summary.event.slug)}
+            >
+              View public page
+            </Link>
+          )}
         </div>
       </header>
       {error && (
@@ -431,11 +449,27 @@ export function Alpha8ConventionWorkspace() {
               </button>
             ))}
           </div>
+          {metrics?.taskDoneCount || metrics?.packedCount ? (
+            <button
+              className="ops-quiet justify-self-start"
+              aria-pressed={remaining}
+              onClick={() => setRemaining(!remaining)}
+            >
+              {remaining
+                ? "Show completed tasks and packing"
+                : "Hide completed tasks and packing"}
+            </button>
+          ) : null}
           <div className="ops-grid" key={selected}>
             <div className="grid min-w-0 gap-3">
               {(["task", "packing"] as const).map((kind) => {
                 const isTask = kind === "task";
-                const items = isTask ? summary.tasks : summary.packing;
+                const all = isTask ? summary.tasks : summary.packing;
+                const items = remaining
+                  ? all.filter((item) =>
+                      isTask ? !completedTask(item.status) : !item.packed,
+                    )
+                  : all;
                 return (
                   <DisclosureCard
                     key={kind}
@@ -524,7 +558,11 @@ export function Alpha8ConventionWorkspace() {
                       })}
                       {!items.length && (
                         <p className="ops-small pb-2">
-                          {isTask ? "No tasks yet." : "Nothing to pack yet."}
+                          {all.length
+                            ? "All done"
+                            : isTask
+                              ? "No tasks yet."
+                              : "Nothing to pack yet."}
                         </p>
                       )}
                     </div>
