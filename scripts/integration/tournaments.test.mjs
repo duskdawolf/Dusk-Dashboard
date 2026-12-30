@@ -644,6 +644,7 @@ test("an approved projector can show restricted and private finals while public 
   ];
   fixture.tables.sessions = [{ id: sid }];
   fixture.tables.events = [];
+  fixture.tables.public_convention_editions = [{ id: edition, timezone: "America/New_York" }];
   // Deliberately stale first-stage eligibility for the target; the final SQL gates must still deny it.
   fixture.tables.public_project_sessions = [sid, first, second, other].map((id) => ({ id }));
   db.rpc = async (name, args) => {

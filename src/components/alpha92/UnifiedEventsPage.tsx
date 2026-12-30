@@ -216,7 +216,7 @@ export function UnifiedEventsPage() {
               </div>
 
               <div className="mt-2 text-sm text-slate-500">
-                {date(item.event.start_at)}
+                {item.dateLabel ?? date(item.event.start_at)}
                 {item.event.location ? ` · ${item.event.location}` : ""}
               </div>
 

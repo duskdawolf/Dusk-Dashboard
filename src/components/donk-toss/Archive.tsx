@@ -1,6 +1,7 @@
 "use client";
 import type { Listing } from "@/app/api/donk-toss/directory/route";
 import { ArrowRight, ChevronLeft } from "lucide-react";
+import { timeZone } from "@/lib/deployments/presentation";
 import { useSnapshot } from "./live";
 import "./live.css";
 
@@ -8,7 +9,7 @@ const editionPath = (row: Listing) =>
   row.slug
     ? "/deployments/" + encodeURIComponent(row.slug)
     : "/donk-toss/editions/" + row.editionId;
-const date = (value: string) =>
+const date = (value: string, zone?: string | null) =>
   new Date(value).toLocaleString(undefined, {
     month: "short",
     day: "numeric",
@@ -16,6 +17,7 @@ const date = (value: string) =>
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",
+    timeZone: timeZone(zone),
   });
 
 export function usePublicTournaments(edition?: string, link?: string) {
@@ -110,7 +112,7 @@ export function Archive({
                       <div>
                         <h3>{r.title}</h3>
                         <p>
-                          {date(r.start)} · {r.room}{" "}
+                          {date(r.start, r.timezone)}{r.room && " · " + r.room}{" "}
                           {r.signed
                             ? "· Signed results"
                             : status === "completed"

@@ -107,6 +107,9 @@ def run(sql, users, protected):
         def setup(edition, name, count, courts, audience="all", save_draft=False):
             admin.goto(APP + "/dashboard/donk-toss")
             print("Opening", name, flush=True)
+            expect(admin.locator("select[name=edition] option[value='" + edition + "']")).to_have_count(1)
+            if not admin.locator("select[name=edition]").is_visible():
+                admin.get_by_text("Choose another edition", exact=True).click()
             admin.locator("select[name=edition]").select_option(edition)
             button(admin, "Open or activate").click()
             button(admin, "New Tournament Deployment").click()
@@ -196,6 +199,8 @@ def run(sql, users, protected):
 
         def assign(i, ref):
             field = admin.get_by_label("Referee for court " + str(i))
+            if not field.is_visible():
+                admin.get_by_text("Manage referee · Court " + str(i), exact=True).click()
             field.fill(users[ref]["id"])
             press(field.locator("..").locator("button").first)
 
@@ -224,7 +229,8 @@ def run(sql, users, protected):
         assert sql("select count(*) from sessions") == sql("select count(*) from project_deployments") == "0"
         assert sql("select count(*) from toss.tournaments") == "0"
         admin.reload()
-        expect(admin.locator("select[name=project]")).to_have_value(project)
+        expect(button(admin, "Open or activate")).to_be_visible()
+        assert api(endpoint)["project"]["id"] == project
         expect(create).to_have_count(0)
         print("Explicit private project creation and recovery without automatic activation passed")
         # Only this isolated test fixture opts in to the public spectator exercises.
@@ -296,7 +302,8 @@ def run(sql, users, protected):
         shortcut.click()
         expect(admin.locator("select[name=edition]")).to_have_value(other)
         admin.goto(APP + "/dashboard/donk-toss?editionId=" + str(uuid4()))
-        expect(admin.locator("select[name=project]")).to_have_value(project)
+        expect(button(admin, "Open or activate")).to_be_visible()
+        assert api(endpoint)["project"]["id"] == project
         expect(admin.locator("select[name=edition]")).to_have_value("")
         assert sql("select count(*) from sessions") == sql("select count(*) from project_deployments") == "0"
         admin.set_viewport_size({"width": 1280, "height": 720})
@@ -311,6 +318,16 @@ def run(sql, users, protected):
             expected = "/dashboard/donk-toss?linkId=" + link
             expect(manage_link).to_have_attribute("href", expected)
             expect(setup_link).to_have_count(0)
+            direct = expected + "&sessionId=" + sid
+            shortcut = ops.locator(f'a[href="{direct}"]')
+            expect(shortcut).to_contain_text("5:00 PM EST")
+            assert ops.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            shortcut.click()
+            expect(ops).to_have_url(APP + direct)
+            expect(button(ops, "Assign me · Court 1")).to_be_visible()
+            ops.goto(APP + "/dashboard/donk-toss")
+            expect(shortcut).to_have_count(1)
+            ops.goto(APP + "/dashboard/con-prep?prep=" + prep_ids[ane])
             ops.locator("header select").first.select_option(prep_ids[other])
             expect(setup_link).to_have_attribute("href", "/dashboard/donk-toss?editionId=" + other)
             expect(manage_link).to_have_count(0)
@@ -328,6 +345,10 @@ def run(sql, users, protected):
             assert not api(endpoint)["publicEnabled"]
             link, sid = setup(ane, "Private", 2, 1, "restricted", save_draft=True)
             check_edition_actions(link)
+            press(button(admin, "Assign me · Court 1"))
+            expect(admin.get_by_role("link", name="Open remote · Court 1")).to_have_attribute(
+                "href", "/donk-toss/referee?sessionId=" + sid + "&court=1")
+            assert api(endpoint + "?sessionId=" + sid)["courts"][0]["referee"] == users[0]["id"]
             assign(1, 2)
             wave(1)
             display("championship")
@@ -363,6 +384,8 @@ def run(sql, users, protected):
             return
         link, sid = setup(ane, "Open", 8, 4)
         check_edition_actions(link)
+        if not button(admin, "Publish edition link").is_visible():
+            admin.locator("summary").filter(has_text="Edition visibility").click()
         press(button(admin, "Publish edition link"))
         assert api(projects + "?linkId=" + link)["links"][0]["visibility"] == "public"
         press(button(admin, "Publish schedule"))
@@ -377,6 +400,8 @@ def run(sql, users, protected):
         api(scoped, editor, status=404)
         api(projects, body={"action": "assignOperator", "linkId": link, "operatorId": users[1]["id"]})
         assert api(scoped, editor)["sessionId"] == sid
+        assert api(endpoint, editor)["active"][0]["sessions"][0]["id"] == sid
+        assert not api(endpoint + "?sessionId=" + sid, editor)["canAssign"]
         api(
             projects,
             editor,
@@ -385,6 +410,7 @@ def run(sql, users, protected):
         )
         api(projects, body={"action": "assignOperator", "linkId": link, "operatorId": None})
         api(scoped, editor, status=404)
+        assert not api(endpoint, editor)["active"]
         editor.close()
         print("Editor scoped venue read, blocked link mutation and grant withdrawal passed")
 
@@ -404,6 +430,8 @@ def run(sql, users, protected):
         api("/api/donk-toss/live?sessionId=" + sid, public, status=404)
         expect(public.locator(".dt-wait")).to_contain_text("Access unavailable", timeout=8000)
         expect(venue.locator(".dt-tile")).to_have_count(4)
+        if not button(admin, "Publish edition link").is_visible():
+            admin.locator("summary").filter(has_text="Edition visibility").click()
         press(button(admin, "Publish edition link"))
         expect(public.locator(".dt-live-card")).to_have_count(4, timeout=8500)
         refs = [page(i, True) for i in range(2, 7)]
@@ -713,6 +741,8 @@ def run(sql, users, protected):
 
         new_link, sid = setup(other, "Guest", 2, 1)
         assert new_link != link and sid not in finished and sid != restricted
+        if not button(admin, "Publish edition link").is_visible():
+            admin.locator("summary").filter(has_text="Edition visibility").click()
         press(button(admin, "Publish edition link"))
         press(button(admin, "Publish schedule"))
         press(button(admin, "Authorize provisional coverage"))
@@ -730,6 +760,10 @@ def run(sql, users, protected):
         rows = api("/api/donk-toss/directory", public)
         assert finished <= {r["id"] for r in rows if r["signed"]}
         assert restricted not in {r["id"] for r in rows}
+        assert all(r["timezone"] == "America/New_York" for r in rows if r["editionId"] == ane)
+        links = {l["edition"]["id"]: l["sessions"] for l in api(endpoint)["active"]}
+        assert {r["id"] for r in links[ane]} == {first, second["sessionId"], restricted}
+        assert [r["id"] for r in links[other]] == [sid]
         public.goto(APP + "/donk-toss")
         archive = public.locator(".dt-archive")
         for row in rows:

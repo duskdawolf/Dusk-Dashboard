@@ -15,6 +15,7 @@ export type Listing = {
   status: "upcoming" | "live" | "completed";
   signed: boolean;
   slug?: string;
+  timezone?: string | null;
 };
 
 export async function GET() {
@@ -27,14 +28,20 @@ export async function GET() {
     const ids = new Set(visible.data.map((row) => row.id));
     const rows = ((await rpc("donk_directory", {})) as Listing[]).filter((row) => ids.has(row.id));
     if (!rows.length) return reply([]);
-    const events = await db
-      .from("events")
-      .select("slug,convention_edition_id")
-      .eq("published", true)
-      .in("convention_edition_id", [...new Set(rows.map((row) => row.editionId))]);
+    const editionIds = [...new Set(rows.map((row) => row.editionId))];
+    const [events, editions] = await Promise.all([
+      db
+        .from("events")
+        .select("slug,convention_edition_id")
+        .eq("published", true)
+        .in("convention_edition_id", editionIds),
+      db.from("public_convention_editions").select("id,timezone").in("id", editionIds),
+    ]);
+    const zones = new Map(editions.data?.map((e) => [e.id, e.timezone]));
     return reply(
       rows.map((row) => ({
         ...row,
+        timezone: zones.get(row.editionId) ?? null,
         slug: events.data?.find((e) => e.convention_edition_id === row.editionId)?.slug,
       })),
     );

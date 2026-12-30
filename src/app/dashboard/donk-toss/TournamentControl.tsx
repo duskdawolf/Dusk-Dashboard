@@ -3,24 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 import type { SessionRules } from "@/lib/donk-toss/scoring";
 import type { Snapshot } from "@/lib/donk-toss/tournament";
+import { TournamentShortcuts } from "@/components/donk-toss/TournamentShortcuts";
+import { controlPath, type Edition, type TournamentLink } from "@/lib/donk-toss/schedule";
+import { when, localTime, timeZone } from "@/lib/deployments/presentation";
 import { DrawEditor } from "./DrawEditor";
 import { MatchDesk } from "./MatchDesk";
 
 type Session = { id: string; title: string; status: string; submission: string };
 type Publication = {
   project: { published: boolean };
-  edition: { name: string; start_at: string } | null;
-  links: { id: string; visibility: "private" | "unlisted" | "public" }[];
+  edition: Edition;
+  links: {
+    id: string;
+    sessions: TournamentLink["sessions"];
+    visibility: "private" | "unlisted" | "public";
+  }[];
 };
 type Catalog = {
-  activeLinkId: string | null;
+  active: TournamentLink[];
   canSetVisibility: boolean;
   publicEnabled: boolean;
   project: { id: string; name: string } | null;
-  editions: { id: string; name: string; start_at: string }[];
+  editions: Edition[];
 };
 export type Workspace = Omit<Snapshot, "actions"> & {
   started: boolean;
+  operatorId: string;
+  canAssign: boolean;
   controls: { matchId: string; assignment: string; undo?: string }[];
 };
 const endpoint = "/api/admin/donk-toss";
@@ -46,6 +55,7 @@ const load = (id: string) => request<Workspace>(endpoint + "?sessionId=" + id);
 
 export function TournamentControl({ defaults }: { defaults: SessionRules["stages"] }) {
   const [catalog, setCatalog] = useState<Catalog>();
+  const [active, setActive] = useState<TournamentLink[]>([]);
   const [edition, setEdition] = useState("");
   const [parent, setParent] = useState<Publication>();
   const [link, setLink] = useState("");
@@ -87,7 +97,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
     select(id);
     setCurrent(workspace);
     setStale(false);
-    history.replaceState(null, "", "?linkId=" + owner + (id ? "&sessionId=" + id : ""));
+    history.replaceState(null, "", controlPath(owner, id));
   }
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -95,12 +105,17 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
       const owner = params.get("linkId");
       const preferred = owner ? null : params.get("editionId");
       const initial = await request<Catalog>(
-        preferred ? endpoint + "?editionId=" + encodeURIComponent(preferred) : endpoint,
+        preferred
+          ? endpoint + "?editionId=" + encodeURIComponent(preferred)
+          : owner
+            ? endpoint + "?search="
+            : endpoint,
       );
       setCatalog(initial);
+      setActive(initial.active);
       if (preferred && initial.editions.some((row) => row.id === preferred)) setEdition(preferred);
       if (owner) await open(owner, params.get("sessionId") ?? "");
-      else if (initial.activeLinkId) await open(initial.activeLinkId);
+      else if (preferred && initial.active.length) await open(initial.active[0].id);
     });
   }, []);
 
@@ -156,7 +171,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
       <header>
         <div className="eyebrow">Master Control · Special Projects</div>
         <h2 className="text-3xl font-black">Furry Donk Toss Live</h2>
-        <div className="mt-3 flex gap-4">
+        <div className="mt-3 flex flex-wrap gap-2">
           {catalog?.publicEnabled && (
             <a href="/donk-toss/preview" className="button-secondary">
               Try synthetic preview
@@ -178,8 +193,17 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
         </p>
       )}
       <fieldset disabled={busy} className="min-w-0 space-y-5 disabled:opacity-70">
-        <details className="panel" open={!link}>
-          <summary className="cursor-pointer font-black">Select project and official edition</summary>
+        {!link && active.length > 0 && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {active.map((row) => (
+              <TournamentShortcuts key={row.id} link={row} />
+            ))}
+          </div>
+        )}
+        <details className="panel" open={!link && active.length === 0}>
+          <summary className="cursor-pointer font-black">
+            {link || active.length ? "Choose another edition" : "Choose an edition"}
+          </summary>
           <form
             className="my-4 flex flex-wrap gap-2"
             onSubmit={(e) => {
@@ -200,11 +224,12 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
             <button className="button-secondary">Search directory</button>
           </form>
           <form
-            className="grid gap-4 md:grid-cols-2"
+            className="grid items-end gap-4 md:grid-cols-[1fr_auto]"
             onSubmit={(e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
-              const projectId = String(form.get("project"));
+              const projectId = catalog?.project?.id;
+              if (!projectId) return;
               const editionId = String(form.get("edition"));
               void run(async () => {
                 const { links } = await request<{
@@ -219,12 +244,6 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
             }}
           >
             <label className="form-label">
-              Permanent project
-              <select className="form-input" name="project" required>
-                {catalog?.project && <option value={catalog.project.id}>{catalog.project.name}</option>}
-              </select>
-            </label>
-            <label className="form-label">
               Official edition
               <select
                 className="form-input"
@@ -238,7 +257,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                 </option>
                 {catalog?.editions.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {e.name} · {e.start_at.slice(0, 10)}
+                    {e.name} · {when(e).label}
                   </option>
                 ))}
               </select>
@@ -258,7 +277,9 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                             slug: "donk-toss",
                             name: "Furry Donk Toss",
                           });
-                          setCatalog(await request<Catalog>(edition ? endpoint + "?editionId=" + edition : endpoint));
+                          setCatalog(
+                            await request<Catalog>(edition ? endpoint + "?editionId=" + edition : endpoint),
+                          );
                         })
                       }
                     >
@@ -270,7 +291,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                 )}
               </div>
             )}
-            <button className="button-primary" disabled={!catalog?.project}>
+            <button className="button-primary" disabled={!catalog?.project || !edition}>
               Open or activate project link
             </button>
           </form>
@@ -279,9 +300,8 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
           <div className="panel space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xl font-black">
-                {parent?.edition
-                  ? `${parent.edition.name} · ${parent.edition.start_at.slice(0, 10)}`
-                  : "Tournament deployments"}
+                {parent?.edition.name}
+                {parent && <span className="ops-small block font-normal">{when(parent.edition).label}</span>}
               </h3>
               <button
                 className="button-primary"
@@ -297,11 +317,11 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
               </button>
             </div>
             {parent && (
-              <div className="space-y-2">
-                <p>
-                  Permanent project {parent.project.published ? "published" : "unpublished"} · Edition link{" "}
-                  {parent.links[0].visibility}
-                </p>
+              <details className="space-y-2">
+                <summary className="cursor-pointer py-3 text-slate-300">
+                  Edition visibility ·{" "}
+                  {parent.project.published ? parent.links[0].visibility : "project unpublished"}
+                </summary>
                 <p className="text-sm text-slate-300">
                   This link controls discovery for all sessions here. Each session still requires its own
                   schedule, audience and broadcast approval.
@@ -332,19 +352,33 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                     {listed ? "Hide edition link" : "Publish edition link"}
                   </button>
                 )}
-              </div>
+              </details>
             )}
             <div className="flex flex-wrap gap-2">
-              {list.map((row) => (
-                <button
-                  key={row.id}
-                  className="button-secondary max-w-full break-words text-left aria-pressed:border-dusk-aqua"
-                  aria-pressed={selected === row.id}
-                  onClick={() => void run(() => open(link, row.id))}
-                >
-                  {row.title} · {row.submission === "draft" ? "Private draft" : row.status} · {row.id.slice(0, 6)}
-                </button>
-              ))}
+              {list.map((row) => {
+                const session = parent?.links[0].sessions.find((s) => s.id === row.id);
+                return (
+                  <button
+                    key={row.id}
+                    className="button-secondary max-w-full break-words text-left aria-pressed:border-dusk-aqua"
+                    aria-pressed={selected === row.id}
+                    onClick={() => void run(() => open(link, row.id))}
+                  >
+                    <span>
+                      {row.title} · {row.submission === "draft" ? "Private draft" : row.status}
+                      <span className="block font-normal ops-small">
+                        {[
+                          session?.starts_at && localTime(session.starts_at, parent?.edition.timezone),
+                          session?.room,
+                          session?.audience === "restricted" ? "Restricted" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
               <button
                 className="button-secondary"
                 onClick={() => void run(() => open(link, current ? selected : ""))}
@@ -356,9 +390,14 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
         )}
         {selected && (
           <fieldset disabled={stale} className="min-w-0 space-y-5">
-            {!current?.started && (
+            {parent && !current?.started && (
               <DrawEditor
-                key={selected + (setup ? ("token" in setup ? setup.token : t?.seq) : t?.draw_id ?? "new")}
+                key={
+                  selected +
+                  timeZone(parent?.edition.timezone) +
+                  (setup ? ("token" in setup ? setup.token : t?.seq) : (t?.draw_id ?? "new"))
+                }
+                edition={parent.edition}
                 link={link}
                 defaults={defaults}
                 current={current}
@@ -432,6 +471,7 @@ export function TournamentControl({ defaults }: { defaults: SessionRules["stages
                   </div>
                 </form>
                 <MatchDesk
+                  zone={timeZone(parent?.edition.timezone)}
                   publicEnabled={!!catalog?.publicEnabled}
                   current={current}
                   send={send}

@@ -8,7 +8,8 @@ implementation is for review and isolated testing. Hosted verification is pendin
 ## Initialize a tournament
 
 1. In [Master Control](../../src/app/dashboard/donk-toss/TournamentControl.tsx)
-   open `/dashboard/donk-toss`. Select the active permanent project with slug
+   open `/dashboard/donk-toss`. Pick a saved session directly or open the edition for a new tournament.
+   Deployment Ops shows the same authorized session links. The app finds the permanent project with slug
    `donk-toss` and a verified, scheduled directory edition. An administrator can
    activate the link through [R1](project-sessions.md). Editors use their assigned
    active links. The same link works for a single event or a recurring convention.
@@ -19,7 +20,11 @@ implementation is for review and isolated testing. Hosted verification is pendin
    any authorized device. The workspace URL keeps the link and session IDs.
    Saving remembers optional times, room, audience, settings, roster flags
    and unadded names. It creates no bracket and enables no public coverage.
-3. Confirm the schedule in the browser's displayed timezone. Select audience,
+3. Enter the approved schedule in the displayed edition timezone, even while
+   traveling. If the Directory has no usable zone, check the UTC fallback.
+   Missing daylight saving times require another time. For repeated times,
+   select the intended offset. Review the venue time before initialization.
+   Select audience,
    capacity, one to four courts and stage rules. Enter one alias or paste names
    on separate lines. Disambiguate duplicates, record consent, check players in
    and withdraw absentees. Unconsented names appear publicly by seed only.
@@ -32,7 +37,7 @@ implementation is for review and isolated testing. Hosted verification is pendin
    creation commit together. Repeating confirmation returns the current sequence.
    Reseeding needs a reviewed replacement before the first journal entry.
 5. Assign ready matches individually or together in physical court order. An
-   administrator assigns a referee by existing profile UUID through R1. The
+   administrator can choose **Assign me** for an empty court and **Open remote**. For another official, use **Manage referee** with their existing profile UUID through R1. The
    operator chooses an opener and explicitly starts each match. A dashboard
    operator who is also the current referee can pause, resume and undo the latest
    toss with a reason. Operators can hold a court or record a forfeit.
