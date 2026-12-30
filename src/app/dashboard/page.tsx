@@ -1,3 +1,4 @@
+import { QuickEntry } from "@/components/deployments/QuickEntry";
 import { Countdown } from "@/components/deployments/Countdown";
 import { TaskShortcut } from "@/components/deployments/TaskShortcut";
 import { plannerAllowed } from "@/lib/deployments/activation";
@@ -5,7 +6,7 @@ import { nextTask } from "@/lib/deployments/next-task";
 import {
   editionFields,
   planFacts,
-  planTiming,
+  orderedPlans,
 } from "@/lib/deployments/plan-facts";
 import { timeZone } from "@/lib/deployments/presentation";
 import Link from "next/link";
@@ -45,23 +46,13 @@ export default async function DashboardPage() {
     db.from("media").select("id", { count: "exact", head: true }),
     db.from("posts").select("id", { count: "exact", head: true }),
   ]);
-  const next = events.data
-    ?.flatMap((event) => {
-      const prep = preps.data?.find((p) => p.event_id === event.id);
-      if (!prep || ["complete", "completed", "cancelled"].includes(prep.status))
-        return [];
-      const facts = planFacts(event);
-      const timing = planTiming(facts);
-      return timing.clock && timing.clock.end >= Date.now()
-        ? [{ event: facts, prep, timing, clock: timing.clock }]
-        : [];
-    })
-    .sort(
-      (a, b) =>
-        a.clock.start - b.clock.start || a.event.id.localeCompare(b.event.id),
-    )[0];
-  const upcoming = next?.event,
-    prep = next?.prep;
+  const plans = (events.data ?? []).flatMap((event) => {
+    const prep = preps.data?.find((p) => p.event_id === event.id);
+    return prep ? [{ ...prep, event: planFacts(event) }] : [];
+  });
+  const next = orderedPlans(plans).find((row) => row.rank < 2);
+  const prep = next?.plan;
+  const upcoming = prep?.event;
   const place = upcoming?.location;
   const tasks =
     prep && plannerAllowed(user.email)
@@ -92,7 +83,7 @@ export default async function DashboardPage() {
           <p className="ops-label mb-1">Dusk Induskries</p>
           <h1>Overview</h1>
         </div>
-        {next && upcoming && prep && (
+        {next?.timing.clock && upcoming && prep && (
           <section className="ops-rows">
             <Link
               className="grid gap-2 p-4"
@@ -101,7 +92,7 @@ export default async function DashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-1 text-dusk-aqua">
                 <span className="font-semibold">Next deployment</span>
                 <span className="flex items-center gap-1 font-bold">
-                  <Countdown clock={next.clock} />
+                  <Countdown clock={next.timing.clock} />
                   <ChevronRight size={18} />
                 </span>
               </div>
@@ -120,6 +111,14 @@ export default async function DashboardPage() {
                 {prep.readiness_score ?? 0}% ready
               </span>
             </Link>
+            {tasks?.data && (
+              <QuickEntry
+                key={"add-" + prep.id}
+                prep={prep.id}
+                title={upcoming.title}
+                tasks={tasks.data.map(({ id, title }) => ({ id, title }))}
+              />
+            )}
             <TaskShortcut
               key={prep.id}
               prep={prep.id}

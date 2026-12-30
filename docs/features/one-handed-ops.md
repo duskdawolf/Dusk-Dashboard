@@ -13,6 +13,11 @@ Choose **Find a convention** from Overview, Events or the Directory, or **Add** 
 
 ## Daily shortcuts
 
+- Overview and the Ops picker use [the same ordering](../../src/lib/deployments/plan-facts.ts). Current plans take priority, starting with the most recently started. Then come upcoming plans in chronological order. Closed, canceled and undated plans remain accessible in the picker. Explicit plan links take precedence.
+- From **Next deployment**, tap **Task**, **Pack** or **Cost**. The [same editor](../../src/components/deployments/QuickEntry.tsx) opens with the deployment name and keeps you on Overview after saving. A cost still defaults to budgeted. Change its status under Details for a paid expense. The workspace also offers official hotel selection.
+- In Deployment Ops, **Travel & badge** and **My schedule** jump to and expand the corresponding section. **Venue map** and **Con schedule** appear when the Directory has a usable location and schedule link respectively. **Hotel map** uses the saved private hotel address. Map searches open Apple Maps only when tapped.
+- In travel, hotel or badge details, open **Confirmation** to reveal and copy a saved code. The code stays in the signed-in workspace and goes to the device clipboard only when you tap **Copy**. If clipboard permission is denied, select the code instead.
+
 - **Add another** saves the current task, packing item or expense in the same workspace, then clears the form for the next entry. **Add** saves and closes. Hide completed tasks and packing to see what remains. These controls leave hierarchies and readiness weights intact.
 - **Draft post** opens the existing Social Ops editor with the deployment selected. No content, approval or job is created by the link. **View public page** opens the existing published deployment.
 - The dashboard, Deployment Ops picker and Events list [read verified dates and locations](../../src/lib/deployments/plan-facts.ts) through the edition foreign key. A Directory correction takes effect on the next read. Date-only editions run through the final local day. The deployment owns its custom title. Unverified and independent events retain their own facts.

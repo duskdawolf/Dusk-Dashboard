@@ -5,9 +5,9 @@ import { useMemo, useState } from "react";
 import { geoAlbersUsa, geoMercator, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import statesTopology from "us-atlas/states-10m.json";
-import type { EventItem, EventQuarter, EventType } from "@/types";
+import type { EventQuarter, EventType } from "@/types";
+import type { MapStop } from "@/lib/deployments/public";
 
-type YearFilter = number | "all";
 type QuarterFilter = EventQuarter | "all";
 type ProjectedPoint = [number, number];
 type ZoomMode = "national" | "northeast";
@@ -56,7 +56,7 @@ const eventLabels: Record<EventType, string> = {
   public: "Public Event",
 };
 
-function isNortheast(event: EventItem) {
+function isNortheast(event: MapStop) {
   if (event.latitude == null || event.longitude == null) return false;
   return (
     event.longitude >= northeastBounds.minLon &&
@@ -66,34 +66,7 @@ function isNortheast(event: EventItem) {
   );
 }
 
-function eventYear(event: EventItem) {
-  return new Date(event.startAt).getFullYear();
-}
-
-function formatEventDate(event: EventItem) {
-  const start = new Date(event.startAt);
-  const end = event.endAt ? new Date(event.endAt) : null;
-
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-
-  if (!end || formatter.format(start) === formatter.format(end)) {
-    return formatter.format(start);
-  }
-
-  return `${formatter.format(start)} – ${formatter.format(end)}`;
-}
-
-function statusFor(event: EventItem) {
-  const now = Date.now();
-  const end = new Date(event.endAt ?? event.startAt).getTime();
-  return end < now ? "completed" : "upcoming";
-}
-
-function chaosIndex(events: EventItem[]) {
+function chaosIndex(events: MapStop[]) {
   const states = new Set(events.map((event) => event.stateCode).filter(Boolean)).size;
   const hosted = events.filter((event) => event.eventType === "hosting").length;
   return Math.min(99, 8 + events.length * 6 + states * 4 + hosted * 4);
@@ -111,14 +84,14 @@ function pathFromPoints(points: ProjectedPoint[]) {
 
 function projectedRouteRows(
   projection: ReturnType<typeof geoAlbersUsa>,
-  events: EventItem[],
+  events: MapStop[],
   northeastCluster: ProjectedPoint | null,
 ) {
   const ordered = [...events]
     .filter((event) => event.latitude != null && event.longitude != null)
-    .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+    .sort((a, b) => a.start - b.start);
 
-  const rows: { event: EventItem; point: ProjectedPoint }[] = [];
+  const rows: { event: MapStop; point: ProjectedPoint }[] = [];
   let previousWasNortheast = false;
 
   for (const event of ordered) {
@@ -141,7 +114,7 @@ function projectedRouteRows(
 }
 
 function spreadDuplicatePoints(
-  events: EventItem[],
+  events: MapStop[],
   project: (coordinates: [number, number]) => [number, number] | null,
 ) {
   return events.map((event) => {
@@ -196,14 +169,14 @@ function PawMarker({
       className="cursor-pointer outline-none"
       onClick={onSelect}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") onSelect();
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(); }
       }}
     >
       {selected ? (
         <circle r="19" fill="none" stroke="#ffffff" strokeWidth="2.5" opacity=".9" />
       ) : null}
       {upcoming ? (
-        <circle r="18" fill="none" stroke={color} strokeWidth="2" opacity=".5">
+        <circle className="paw-pulse" r="18" fill="none" stroke={color} strokeWidth="2" opacity=".5">
           <animate attributeName="r" values="13;23;13" dur="1.8s" repeatCount="indefinite" />
           <animate attributeName="opacity" values=".6;0;.6" dur="1.8s" repeatCount="indefinite" />
         </circle>
@@ -217,14 +190,14 @@ function PawMarker({
   );
 }
 
-export function PawprintMap({ events }: { events: EventItem[] }) {
+export function PawprintMap({ events }: { events: MapStop[] }) {
   const years = useMemo(
-    () => Array.from(new Set(events.map(eventYear))).sort((a, b) => a - b),
+    () => Array.from(new Set(events.map(event => event.year))).sort((a, b) => a - b),
     [events],
   );
-  const defaultYear = years.at(-1) ?? new Date().getFullYear();
+  const defaultYear = events.find(event => !event.past)?.year ?? years.at(-1);
 
-  const [year, setYear] = useState<YearFilter>(defaultYear);
+  const [year, setYear] = useState(defaultYear);
   const [quarter, setQuarter] = useState<QuarterFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoomMode, setZoomMode] = useState<ZoomMode>("national");
@@ -296,7 +269,7 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
   const filtered = useMemo(
     () =>
       events.filter((event) => {
-        const matchesYear = year === "all" || eventYear(event) === year;
+        const matchesYear = event.year === year;
         const matchesQuarter = quarter === "all" || event.quarter === quarter;
         return matchesYear && matchesQuarter;
       }),
@@ -334,7 +307,7 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
   );
 
   const firstUpcomingIndex = routeRows.findIndex(
-    (row) => statusFor(row.event) === "upcoming",
+    (row) => !row.event.past,
   );
 
   const completedPoints =
@@ -374,17 +347,20 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
 
   return (
     <div className="space-y-5">
-      <div className="panel !p-4 sm:!p-6">
+      <div className="panel !p-3 sm:!p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
             {years.map((value) => (
               <button
                 key={value}
+                aria-pressed={year === value}
                 onClick={() => {
                   setYear(value);
+                  setZoomMode("national");
+                  setQuarter("all");
                   resetSelection();
                 }}
-                className={`rounded-full border px-3 py-2 text-xs font-black ${
+                className={`min-h-11 rounded-full border px-3 py-2 text-xs font-black ${
                   year === value
                     ? "border-dusk-pink/50 bg-dusk-pink/15"
                     : "border-dusk-line bg-white/5"
@@ -395,33 +371,35 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Quarter">
             {(["all", "q1", "q2", "q3", "q4"] as const).map((value) => (
               <button
                 key={value}
+                aria-pressed={quarter === value}
                 onClick={() => {
                   setQuarter(value);
+                  setZoomMode("national");
                   resetSelection();
                 }}
-                className={`rounded-full border px-3 py-2 text-xs font-black uppercase ${
+                className={`min-h-11 min-w-11 rounded-full border px-2 py-2 text-xs font-bold uppercase ${
                   quarter === value
                     ? "border-dusk-aqua/50 bg-dusk-aqua/10"
                     : "border-dusk-line bg-white/5"
                 }`}
               >
-                {value === "all" ? "All quarters" : value}
+                {value === "all" ? "All" : value}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="mt-5 grid gap-5 xl:grid-cols-[1.35fr_.65fr]">
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="overflow-hidden rounded-3xl border border-white/5 bg-[#08111f]">
             <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-3">
-              <span className="text-xs font-black uppercase tracking-[.16em] text-slate-500">
+              <span className="text-xs font-black uppercase tracking-[.16em] text-slate-400">
                 {zoomMode === "national"
-                  ? "National Operations"
-                  : "Northeast Operations — Pawprint Density Critical"}
+                  ? "United States"
+                  : "Northeast"}
               </span>
 
               {zoomMode === "northeast" ? (
@@ -431,9 +409,9 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                     setZoomMode("national");
                     resetSelection();
                   }}
-                  className="rounded-full border border-dusk-aqua/25 bg-dusk-aqua/10 px-3 py-1.5 text-xs font-black text-dusk-aqua"
+                  className="min-h-11 rounded-full border border-dusk-aqua/25 bg-dusk-aqua/10 px-3 py-1.5 text-xs font-black text-dusk-aqua"
                 >
-                  ← Zoom back out
+                  ← Show all
                 </button>
               ) : null}
             </div>
@@ -442,6 +420,7 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
               <svg
                 viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                 className="absolute inset-0 h-full w-full"
+                aria-label="Deployment map"
               >
                 <defs>
                   <marker
@@ -506,7 +485,7 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                           x={projected[0]}
                           y={projected[1]}
                           color={eventColors[event.eventType]}
-                          upcoming={statusFor(event) === "upcoming"}
+                          upcoming={!event.past}
                           label={event.title}
                           onSelect={() => setSelectedId(event.id)}
                           selected={selectedId === event.id}
@@ -528,13 +507,14 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                         }}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
                             setZoomMode("northeast");
                             resetSelection();
                           }
                         }}
                       >
                         <circle
-                          r="27"
+                          className="paw-pulse" r="27"
                           fill="#08111f"
                           stroke={DUSK_BLUE}
                           strokeWidth="3"
@@ -583,7 +563,7 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                           x={point[0]}
                           y={point[1]}
                           color={eventColors[event.eventType]}
-                          upcoming={statusFor(event) === "upcoming"}
+                          upcoming={!event.past}
                           label={event.title}
                           onSelect={() => setSelectedId(event.id)}
                           selected={selectedId === event.id}
@@ -595,67 +575,25 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                 )}
               </svg>
 
-              {zoomMode === "northeast" && !selected ? (
-                <div className="pointer-events-none absolute bottom-3 left-3 rounded-xl border border-dusk-aqua/20 bg-[#07101b]/90 px-3 py-2 text-xs font-bold text-slate-400 backdrop-blur">
-                  Tap a pawprint to open the deployment preview.
-                </div>
-              ) : null}
+
             </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="card">
-              <div className="eyebrow">
-                {year === "all" ? "All-Time" : year} Geographic Chaos Index
-              </div>
-              <div className="flex items-end gap-3">
-                <span className="text-5xl font-black text-dusk-pink">{score}%</span>
-                <span className="pb-1 text-sm text-slate-500">
-                  enterprise concern level
-                </span>
-              </div>
-              <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/5">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-dusk-aqua via-dusk-pink to-dusk-gold transition-all"
-                  style={{ width: `${score}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="card">
-              <div className="eyebrow">Legend</div>
-              <div className="grid gap-2 text-sm">
-                {(Object.keys(eventColors) as EventType[]).map((type) => (
-                  <div key={type} className="flex items-center gap-3">
-                    <span
-                      className="size-3 rounded-full"
-                      style={{ background: eventColors[type] }}
-                    />
-                    <span>{eventLabels[type]}</span>
-                  </div>
-                ))}
-                <div className="mt-2 border-t border-white/5 pt-3 text-slate-500">
-                  Pulsing = upcoming • solid = completed
-                </div>
-                <div className="flex items-center gap-3 text-slate-500">
-                  <span className="h-0.5 w-8 bg-dusk-pink" />
-                  completed route
-                </div>
-                <div className="flex items-center gap-3 text-slate-500">
-                  <span
-                    className="h-0.5 w-8"
-                    style={{ background: DUSK_BLUE }}
-                  />
-                  future chaos trajectory
-                </div>
-              </div>
-            </div>
-
-            <div className="card min-h-52">
-              <div className="eyebrow">Selected Deployment</div>
-
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-3">
+              <select aria-label="Find a stop on the map" className="form-input min-h-11 w-full min-w-0 !bg-[#162842]"
+                value={selectedId ?? ""} disabled={!filtered.length}
+                onChange={e => {
+                  const stop = filtered.find(row => row.id === e.target.value);
+                  setSelectedId(stop?.id ?? null);
+                  setZoomMode(stop && isNortheast(stop) ? "northeast" : "national");
+                }}>
+                <option value="">{filtered.length ? "Choose a stop" : "No stops in this quarter"}</option>
+                {filtered.map(stop => <option key={stop.id} value={stop.id}>{stop.title} · {stop.date}</option>)}
+              </select>
+              <div aria-live="polite">
               {selected ? (
-                <div>
+                <div className="card [overflow-wrap:anywhere]">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="text-xl font-black">{selected.title}</h3>
                     <span
@@ -665,10 +603,10 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                   </div>
 
                   <p className="mt-2 text-sm font-bold text-slate-300">
-                    {formatEventDate(selected)}
+                    {selected.date}
                   </p>
                   {selected.location ? (
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-slate-400">
                       {selected.location}
                     </p>
                   ) : null}
@@ -678,27 +616,63 @@ export function PawprintMap({ events }: { events: EventItem[] }) {
                   </p>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="tag !mt-0">{statusFor(selected)}</span>
+                    <span className="tag !mt-0">{selected.past ? "Past" : "On tour"}</span>
                     <span className="tag !mt-0">{eventLabels[selected.eventType]}</span>
                   </div>
 
                   <Link
-                    href={`/chaos/${selected.slug}`}
+                    href={selected.href}
                     className="button-primary mt-5 inline-flex"
                   >
-                    {statusFor(selected) === "upcoming"
-                      ? "OPEN TACTICAL DEPLOYMENT PLAN →"
-                      : "OPEN INCIDENT REPORT →"}
+                    {!selected.past
+                      ? "View deployment →"
+                      : "Read case study →"}
                   </Link>
                 </div>
-              ) : (
-                <p className="text-sm text-slate-500">
-                  {zoomMode === "national"
-                    ? "Tap a pawprint—or hit the Northeast cluster to zoom into the operational disaster."
-                    : "Tap an individual pawprint to inspect that deployment. Northeast chaos is now actually zoomed."}
-                </p>
-              )}
+              ) : null}
+              </div>
             </div>
+            <details className="card !py-2">
+              <summary className="cursor-pointer py-3 font-semibold text-dusk-aqua">Map key &amp; chaos index</summary>
+              <div className="flex items-end gap-3">
+                <span className="text-5xl font-black text-dusk-pink">{score}%</span>
+                <span className="pb-1 text-sm text-slate-400">
+                  enterprise concern level
+                </span>
+              </div>
+              <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/5">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-dusk-aqua via-dusk-pink to-dusk-gold transition-all"
+                  style={{ width: `${score}%` }}
+                />
+              </div>
+              <div className="eyebrow mt-5">Map key</div>
+              <div className="mb-3 grid gap-2 text-sm">
+                {(Object.keys(eventColors) as EventType[]).map((type) => (
+                  <div key={type} className="flex items-center gap-3">
+                    <span
+                      className="size-3 rounded-full"
+                      style={{ background: eventColors[type] }}
+                    />
+                    <span>{eventLabels[type]}</span>
+                  </div>
+                ))}
+                <div className="mt-2 border-t border-white/5 pt-3 text-slate-400">
+                  Ring around a paw = upcoming
+                </div>
+                <div className="flex items-center gap-3 text-slate-400">
+                  <span className="h-0.5 w-8 bg-dusk-pink" />
+                  completed route
+                </div>
+                <div className="flex items-center gap-3 text-slate-400">
+                  <span
+                    className="h-0.5 w-8"
+                    style={{ background: DUSK_BLUE }}
+                  />
+                  future chaos trajectory
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       </div>

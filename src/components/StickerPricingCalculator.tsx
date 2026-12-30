@@ -1,5 +1,6 @@
 "use client";
 
+import { QuoteForm } from "./QuoteForm";
 import { useMemo, useState } from "react";
 
 type Laminate = "clear" | "holographic";
@@ -35,6 +36,7 @@ function OptionButton({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-2xl border p-4 text-left transition ${
         active
@@ -43,7 +45,7 @@ function OptionButton({
       }`}
     >
       <strong className="block">{title}</strong>
-      <span className="mt-1 block text-xs text-slate-500">{detail}</span>
+      <span className="mt-1 block text-xs text-slate-300">{detail}</span>
     </button>
   );
 }
@@ -78,12 +80,13 @@ export function StickerPricingCalculator() {
   }, [quantity, laminate, processing, shipping]);
 
   return (
-    <section className="panel mt-12 overflow-hidden">
+    <>
+    <section className="panel mt-7">
       <div className="grid gap-8 xl:grid-cols-[1.15fr_.85fr]">
         <div>
           <div className="eyebrow">Live production pricing</div>
           <h2 className="text-4xl font-black tracking-[-.04em]">
-            Build Your Sticker Run
+            Build your sticker run
           </h2>
           <p className="mt-3 max-w-2xl text-slate-400">
             Drag the run size, choose your finish, and decide exactly how much
@@ -93,14 +96,14 @@ export function StickerPricingCalculator() {
           <div className="mt-8 rounded-3xl border border-dusk-aqua/15 bg-[#07101b]/70 p-5">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <div className="text-xs font-black uppercase tracking-[.18em] text-slate-500">
+                <div className="text-xs font-black uppercase tracking-[.18em] text-slate-300">
                   Quantity
                 </div>
                 <div className="mt-1 text-5xl font-black text-dusk-aqua">
                   {quantity}
                 </div>
               </div>
-              <div className="text-right text-sm text-slate-500">
+              <div className="text-right text-sm text-slate-300">
                 <div>{money(BASE_PER_25)} per 25</div>
                 <div>25–1,000 stickers</div>
               </div>
@@ -108,7 +111,7 @@ export function StickerPricingCalculator() {
 
             <input
               aria-label="Sticker quantity"
-              className="mt-6 w-full accent-cyan-300"
+              className="mt-3 h-11 w-full accent-cyan-300"
               type="range"
               min="25"
               max="1000"
@@ -117,7 +120,7 @@ export function StickerPricingCalculator() {
               onChange={(event) => setQuantity(Number(event.target.value))}
             />
 
-            <div className="mt-2 flex justify-between text-xs text-slate-600">
+            <div className="mt-2 flex justify-between text-xs text-slate-300">
               <span>25</span>
               <span>250</span>
               <span>500</span>
@@ -138,7 +141,7 @@ export function StickerPricingCalculator() {
               <OptionButton
                 active={laminate === "holographic"}
                 title="Holographic Laminate"
-                detail="+20% print cost"
+                detail={`+${Math.round((HOLO_MULTIPLIER - 1) * 100)}% print cost`}
                 onClick={() => setLaminate("holographic")}
               />
             </div>
@@ -156,7 +159,7 @@ export function StickerPricingCalculator() {
               <OptionButton
                 active={processing === "rush"}
                 title="Rush Processing"
-                detail="+25% production subtotal"
+                detail={`+${Math.round((RUSH_PROCESSING_MULTIPLIER - 1) * 100)}% production subtotal`}
                 onClick={() => setProcessing("rush")}
               />
             </div>
@@ -168,13 +171,13 @@ export function StickerPricingCalculator() {
               <OptionButton
                 active={shipping === "standard"}
                 title="Standard Shipping"
-                detail="$5 flat rate"
+                detail={money(SHIPPING.standard) + " flat rate"}
                 onClick={() => setShipping("standard")}
               />
               <OptionButton
                 active={shipping === "rush"}
                 title="Rush Shipping"
-                detail="$20 flat rate"
+                detail={money(SHIPPING.rush) + " flat rate"}
                 onClick={() => setShipping("rush")}
               />
             </div>
@@ -186,7 +189,7 @@ export function StickerPricingCalculator() {
           <div className="mt-2 text-6xl font-black tracking-[-.06em] text-white">
             {money(pricing.total)}
           </div>
-          <div className="mt-1 text-sm text-slate-500">
+          <div className="mt-1 text-sm text-slate-300">
             {money(pricing.perSticker)} per sticker delivered
           </div>
 
@@ -201,7 +204,7 @@ export function StickerPricingCalculator() {
             <div className="flex justify-between gap-4">
               <span className="text-slate-400">
                 {laminate === "holographic"
-                  ? "Holographic laminate +20%"
+                  ? "Holographic laminate"
                   : "Clear laminate"}
               </span>
               <strong>
@@ -214,7 +217,7 @@ export function StickerPricingCalculator() {
             <div className="flex justify-between gap-4">
               <span className="text-slate-400">
                 {processing === "rush"
-                  ? "Rush processing +25%"
+                  ? "Rush processing"
                   : "Standard processing"}
               </span>
               <strong>
@@ -237,8 +240,14 @@ export function StickerPricingCalculator() {
             unusually complex, or specialty-material jobs can still require a
             custom quote.
           </div>
+          <a className="site-cta mt-5" href="#quote">Use this estimate ↓</a>
         </aside>
       </div>
     </section>
+    <section id="quote" className="panel mt-6">
+      <h2 className="text-3xl font-bold tracking-tight">Request a quote</h2>
+      <QuoteForm quantity={quantity} laminate={laminate} processing={processing} shipping={shipping} />
+    </section>
+    </>
   );
 }

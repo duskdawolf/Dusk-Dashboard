@@ -15,15 +15,19 @@ convention information and shared edition/series image fallbacks.
 | `/chaos` | Legacy redirect to `/deployments/past`, preserving the tag filter |
 | `/chaos/{slug}` | Legacy redirect to `/deployments/{slug}` |
 
-[Archive loader](../../src/lib/deployment-archive.ts) divides future/past using
-`event.endAt ?? event.startAt` against the current time; it does not consult the
-private `con_preps.status`. In-progress events remain future until the end.
-When no end exists, the start is the boundary. [Detail loader](../../src/lib/incident-report.ts)
-uses the same boundary, with `<= now` for historical mode versus archive `< now`.
-The switch is computed on read, independent of whether a database lifecycle
-sweep has run or a Case Study has been written/published.
+## Navigation and discovery
 
-Archive `tag` filtering matches the displayed legacy tag, event type or quarter,
+The [public header](../../src/components/Header.tsx) uses a labeled bottom bar below 900 CSS pixels. Home, Tour, Donk Toss and Shop remain visible. More opens the same native sheet as the dashboard and includes Case studies, Sticker Factory, the map, social links and Dashboard. The desktop header exposes the main destinations directly. The dashboard, arena, live display, exhibition and referee remote keep their dedicated navigation. Public notification polling stops on an unauthenticated or forbidden response.
+
+The [home page](../../src/app/page.tsx) is rendered on request. It shows up to three current or scheduled public stops by local start and stable ID. With no eligible dates it shows recent adventures if available. This chronological public tour list is separate from the attendance-ranked Next Stop poster. Neither changes attendance or publication.
+
+The [shared presentation](../../src/lib/deployments/public.ts) supplies the home list, [archives](../../src/lib/deployment-archive.ts), [detail](../../src/lib/incident-report.ts), metadata and map. It prefers the verified Directory edition over stale deployment dates and location. An independent event uses its own facts and the configured home timezone, defaulting to Eastern. Calendar dates include their final local day. A missing finish runs through the start day. A record is historical after its end. Canceled and postponed records keep a status in the archives and never get promoted. Unknown dates get no invented countdown or map marker. These decisions do not write lifecycle changes.
+
+Map filters use the venue-local year and quarter. Only public stops with existing coordinates and known active or historical dates enter the map. The browser receives marker fields, without Directory hotels or sources. Use the stop selector to reach a small or overlapping pin. Map coordinates still depend on existing event geocoding, so a changed venue may require a coordinate refresh. The US map projection does not draw every international stop.
+
+Share uses the canonical public path without query strings or fragments. The browser can offer its native share sheet or copy the link. Venue map links use an official public address or venue and city. No device location is requested.
+
+Archive `tag` filtering matches the displayed legacy tag, event type or venue-local quarter,
 case-insensitively. Cards link with the **event slug**; a linked Case Study's own
 slug may differ. [Archive card](../../src/components/DeploymentArchiveCard.tsx)
 uses the shared featured → edition banner → edition logo → series logo → placeholder chain for conventions, including broken-image fallthrough. Non-con cards retain public Case Study/legacy image fallback. Counts still use legacy associations; detail galleries use modern attachments.
@@ -48,7 +52,7 @@ uses the server secret client, when configured, to load:
 - Published legacy `media.event_id` rows, used only when no published modern
   attachments remain. The two association systems are not merged.
 - Parent `posts` with `status=published`, destination receipts and latest metrics.
-  All destination rows on that parent are mapped, including staged destinations;
+  Only published destination rows are mapped;
   the page uses master caption, not a destination's published-caption snapshot.
 
 With no server Supabase secret configured, the detail still renders the public
@@ -58,7 +62,7 @@ not surfaced by this loader, so missing tables may also resemble absent evidence
 ## What the pages display
 
 [Detail page](../../src/app/deployments/[slug]/page.tsx) always displays title,
-date range, location, description, tag/type/quarter and lifecycle language.
+available dates, location, public description and lifecycle language.
 Future plans show a brief and Where to Find Dusk. Historical pages show published
 Case Study challenge/solution/outcome, photographic/video evidence with captions,
 and published social posts with links and reach/engagement summaries.
@@ -91,8 +95,7 @@ Current limitations requiring care:
   requires a published Case Study, a published parent event and published attached media.
 - `public-media` object URLs are public regardless of database publish flags.
   Hero sync also selects images without a published filter; see [Media Library](media-library.md).
-- Social posts appear once their parent is published; staged platform entries
-  can still be listed. Metrics are latest stored snapshots, not live analytics.
+- Social posts appear once their parent is published. Metrics are latest stored snapshots, not live analytics.
 - Legacy social-link labels use event start time and may say Incident Report
   while an in-progress deployment page remains a Tactical Deployment Plan.
 
@@ -104,3 +107,10 @@ The [v31 lifecycle SQL](../../supabase/ALPHA_V31_DEPLOYMENT_AUTOMATION_RUN_THIS.
 can ensure a completion draft but does not automatically publish it.
 
 The official-directory section displays verified name/branding, dates, venue/city, theme, official website, registration and schedule by default. Official hotel information is opt-in per edition. No personal reservation/planning table enters the projection. See [Convention Directory](convention-directory.md).
+
+
+## Local navigation checks
+
+Start `npm run dev -- --hostname 127.0.0.1 --port 3561` without hosted credentials and run `python scripts/integration/public-navigation.py`. The browser test uses the bundled sample events, blocks non-local requests and intercepts both the share and quote handoffs. It checks links, menu focus, touch targets and rendering from 320 to 1440 pixels. To save captures set `OPS_SCREENSHOTS` to a local output folder.
+
+The Sticker Factory calculator and quote form share a single estimate. With **Use my estimate** checked, quantity comes from the calculator and the finish, processing and shipping choices accompany the notes. For specialty runs, uncheck it and enter an independent quantity. Only the explicit request button sends a quote. The server and pricing model are unchanged.

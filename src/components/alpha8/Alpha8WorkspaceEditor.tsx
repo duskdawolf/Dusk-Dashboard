@@ -20,6 +20,7 @@ export type EditorMode =
 
 type Props = {
   conPrepId: string;
+  planTitle?: string;
   mode: EditorMode;
   record?: any | null;
   onClose: () => void;
@@ -81,6 +82,7 @@ function Field(props: {
         placeholder={props.placeholder}
         required={props.required}
         step={props.step}
+        inputMode={props.type === "number" ? (props.step ? "decimal" : "numeric") : undefined}
         className="rounded-xl border border-white/10 bg-[#07101b] px-3 py-3 text-sm text-white outline-none focus:border-cyan-300/40"
       />
     </label>
@@ -384,6 +386,7 @@ export function Alpha8WorkspaceEditor(props: Props) {
   return (
     <WorkspaceSheet
       title={`${creating && !["event", "readiness"].includes(props.mode) ? "Add " : ""}${modeTitle[props.mode]}`}
+      subtitle={props.planTitle}
       guardEdits
       busy={busy}
       onClose={props.onClose}
@@ -977,7 +980,7 @@ export function Alpha8WorkspaceEditor(props: Props) {
           </p>
         )}
         {error ? (
-          <div className="rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">
+          <div role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">
             {error}
           </div>
         ) : null}

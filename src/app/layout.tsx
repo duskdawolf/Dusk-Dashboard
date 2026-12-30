@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import "@/app/globals.css";
+import "./public.css";
 import { Header } from "@/components/Header";
 import { PWARegister } from "@/components/PWARegister";
 import { Footer } from "@/components/Footer";
 
 export const metadata: Metadata = {
-  title: { default: "Dusk Industries™", template: "%s | Dusk Industries™" },
+  title: { default: "Dusk Induskries™", template: "%s | Dusk Induskries™" },
   description: "Corporate polish. Furry vandalism.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Dusk Ops", statusBarStyle: "black-translucent" },
@@ -19,10 +20,10 @@ export const viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>
+      <body id="top">
         <PWARegister />
         <Header />
-        <div className="min-h-[calc(100vh-88px)]">{children}</div>
+        <div id="site-content" tabIndex={-1}>{children}</div>
         <Footer />
       </body>
     </html>

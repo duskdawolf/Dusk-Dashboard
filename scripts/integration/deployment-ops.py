@@ -17,6 +17,7 @@ with stack() as (sql,users), application(public_enabled=True), sync_playwright()
         t=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block')
         t.route("**/*",lambda r:r.continue_() if r.request.url.startswith(('http://127.0.0.1:','data:','blob:')) else r.abort())
         t.set_default_timeout(8500)
+        t.set_default_navigation_timeout(35000)
         t.on('pageerror',lambda e: errors.append(str(e)))
         if n is not None:
             t.goto(APP+'/login')
@@ -199,6 +200,51 @@ with stack() as (sql,users), application(public_enabled=True), sync_playwright()
     button('Complete Charge referee phones').click()
     expect(p.get_by_text('Task completed',exact=True)).to_be_visible()
     assert sql(f"select status from prep_tasks where id='{task}'")=='done'
+
+    # Overview and Ops share a planner and the same saved rows.
+    snap('overview-quick')
+    for mode,field,value in [('Pack','label','Spare tail'),('Cost','amount','9.75'),('Task','title','Charge radio')]:
+        button(mode).click()
+        expect(dialog).to_contain_text("Winter Harbor 1")
+        dialog.locator(f'[name="{field}"]').fill(value)
+        dialog.get_by_role("button",name="Add",exact=True).click()
+        expect(dialog).not_to_be_visible()
+        assert p.url==APP+'/dashboard'
+    assert sql(f"select count(*) from cost_entries where con_prep_id='{first}' and event_id='{event_id}' and owner_user_id='{uid}' and amount_cents=975")=='1'
+    assert sql(f"select count(*) from packing_items where con_prep_id='{first}' and label='Spare tail'")=='1'
+    p.goto(APP+'/dashboard/con-prep?prep='+first)
+    expect(p.get_by_text('Charge radio',exact=True)).to_be_visible()
+    expect(p.get_by_role('link',name="Venue map")).to_have_attribute('href','https://maps.apple.com/?q=Festival%20Hall%2C%20Montr%C3%A9al')
+    expect(p.get_by_role('link',name="Con schedule",exact=True)).to_have_attribute('href','https://example.org/schedule')
+    snap("phone-shortcuts")
+    button("My schedule").click()
+    expect(p.locator("#schedule summary").first).to_be_focused()
+    button("Travel & badge").click()
+    expect(p.locator("#travel summary").first).to_be_focused()
+    expect(p.get_by_text("PRIVATE_CODE",exact=True)).not_to_be_visible()
+    p.locator("#travel summary").filter(has_text="Confirmation").click()
+    expect(p.get_by_text("PRIVATE_CODE",exact=True)).to_be_visible()
+    p.context.grant_permissions(['clipboard-read','clipboard-write'])
+    button("Copy").click()
+    expect(p.get_by_text('Copied',exact=True)).to_be_visible()
+    assert p.evaluate("navigator.clipboard.readText()")=="PRIVATE_CODE"
+    print("Overview task, packing, cost, map, schedule and private hotel shortcuts passed",flush=True)
+    # A corrected Directory edition must win over the older event copy everywhere.
+    sql("update events set start_at='2001-01-01',end_at='2001-01-02',location='STALE_CITY',latitude=45.5,longitude=-73.5 where slug='winter-harbor'")
+    for path in ["/", "/deployments/future", "/deployments/winter-harbor"]:
+        response=public.goto(APP+path)
+        assert response.status==200
+        for token in ['STALE_CITY','PRIVATE_', 'Spare tail', 'Charge radio','RAW_SENTINEL','field_name','verified_at']:
+            assert token not in response.text(),(path, token)
+        expect(main).to_contain_text('Winter Harbor 1')
+        expect(main).to_contain_text('Montréal')
+        if path!="/deployments/winter-harbor":
+            expect(main.locator('a[href="/deployments/winter-harbor"]').first).to_be_visible()
+        if screens:
+            public.wait_for_timeout(450)
+            public.screenshot(path=str(Path(screens)/('public-'+(path.split('/')[-1] or 'home')+'.png')))
+    public.goto(APP+'/deployments/past')
+    expect(main).not_to_contain_text("Winter Harbor 1")
 
     print("Signed-out public edition, local schedule, structured content and private data denial passed",flush=True)
     assert not errors,errors

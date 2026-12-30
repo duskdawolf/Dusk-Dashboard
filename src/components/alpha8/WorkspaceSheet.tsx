@@ -56,7 +56,7 @@ export function WorkspaceSheet(props: {
       }}
     >
       <div className="flex items-center justify-between gap-3 border-b border-white/10 py-2 pl-5 pr-2">
-        <div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <h2 className="text-xl font-bold tracking-tight">{props.title}</h2>
           {props.subtitle && (
             <p className="text-sm text-slate-300">{props.subtitle}</p>
@@ -64,7 +64,7 @@ export function WorkspaceSheet(props: {
         </div>
         <button
           type="button"
-          className="ops-icon"
+          className="ops-icon shrink-0"
           aria-label="Close"
           disabled={props.busy}
           onClick={dismiss}

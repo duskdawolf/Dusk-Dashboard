@@ -291,18 +291,6 @@
   color: #b1c4dc;
   font-size: 0.91rem;
 }
-body:has(.con-page) > footer {
-  margin-top: 40px;
-  color: #99acc3;
-}
-body:has(.con-page) > footer > div {
-  color: #99acc3;
-}
-body:has(.con-page) > header a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
 @media (max-width: 760px) {
   .con-page {
     width: calc(100% - 30px);
@@ -380,16 +368,28 @@ body:has(.con-page) > header a {
   .con-guide {
     padding: 19px 17px 6px;
   }
-  body:has(.con-page) > header > div {
-    height: 62px;
-  }
-  body:has(.con-page) > header img {
-    height: 53px;
-  }
-  body:has(.con-page) > footer {
-    margin-top: 26px;
-  }
 }
-body:has(.con-page) > header nav {
+.con-tools, .con-share button {
+  display: flex;
   align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.con-share { position: relative; }
+.con-share button {
+  min-height: 44px;
+  padding: 0 6px;
+  font-weight: 620;
+  color: var(--ice);
+}
+.con-share span:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  background: #152740;
+  border-radius: 14px;
+  padding: 12px;
+  max-width: 230px;
+  width: max-content;
 }

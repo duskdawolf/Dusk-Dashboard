@@ -3,7 +3,12 @@ import {
   safePublicUrl,
   type PublicEdition,
 } from "@/lib/convention-directory/model";
-import { localTime, publicText, when } from "@/lib/deployments/presentation";
+import {
+  localTime,
+  publicText,
+  venueMap,
+  when,
+} from "@/lib/deployments/presentation";
 
 export function EditionSummary({ edition: e }: { edition: PublicEdition }) {
   const timing = when(e);
@@ -48,6 +53,7 @@ export function ConventionInformation({
     ["Schedule", text(e.schedule_info)],
     ["Policies", text(e.policies_info)],
   ].filter(([, value]) => value);
+  const map = venueMap(e);
   const links = [
     ["Convention website", e.website_url],
     ["Registration", e.registration_url],
@@ -95,6 +101,16 @@ export function ConventionInformation({
           </summary>
           <div className="grid gap-2 text-sm text-slate-300">
             {address && <p>{address}</p>}
+            {map && (
+              <a
+                href={map}
+                target="_blank"
+                rel="noreferrer"
+                className="con-out"
+              >
+                Venue map <ArrowUpRight aria-hidden />
+              </a>
+            )}
             {notes.map(([label, value]) => (
               <p key={label}>
                 <strong>{label}</strong> · {value}
@@ -168,6 +184,16 @@ export function ConventionInformation({
             <h3>Venue</h3>
             {venue && <p>{venue}</p>}
             {address && <p>{address}</p>}
+            {map && (
+              <a
+                href={map}
+                target="_blank"
+                rel="noreferrer"
+                className="con-out"
+              >
+                Venue map <ArrowUpRight aria-hidden />
+              </a>
+            )}
           </div>
         </div>
       )}
