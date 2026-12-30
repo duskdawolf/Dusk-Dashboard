@@ -44,3 +44,30 @@ export function planFacts<
 export function planTiming(plan: Timing & { editionStatus?: string | null }, now = Date.now()) {
   return when({ ...plan, status: plan.editionStatus }, now);
 }
+
+// Give Overview and the Ops picker the same default. An explicit workspace
+// selection still wins, including when reviewing a completed plan.
+type Plan = {
+  id: string;
+  status: string | null;
+  event: Timing & { id: string; editionStatus?: string | null };
+};
+export function orderedPlans<T extends Plan>(plans: T[], now = Date.now()) {
+  return plans
+    .map((plan) => {
+      const timing = planTiming(plan.event, now);
+      const { clock } = timing;
+      const closed = ["complete", "completed", "cancelled", "canceled"].includes(plan.status ?? "");
+      const rank = closed || !clock ? 3 : clock.end < now ? 2 : clock.start > now ? 1 : 0;
+      return { plan, rank, timing };
+    })
+    .sort((a, b) => {
+      const delta = (a.timing.clock?.start ?? 0) - (b.timing.clock?.start ?? 0);
+      return (
+        a.rank - b.rank ||
+        (a.rank === 1 ? delta : -delta) ||
+        a.plan.event.id.localeCompare(b.plan.event.id) ||
+        a.plan.id.localeCompare(b.plan.id)
+      );
+    });
+}

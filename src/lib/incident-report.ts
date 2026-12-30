@@ -1,4 +1,4 @@
-import { when } from "@/lib/deployments/presentation";
+import { publicDeployment, type PublicDeployment } from "@/lib/deployments/public";
 import {
   createAdminSupabaseClient,
   supabaseAdminConfigured,
@@ -34,6 +34,7 @@ export type IncidentPost = {
 
 export type IncidentReport = {
   event: EventItem;
+  stop: PublicDeployment;
   caseStudy?: CaseStudy;
   media: IncidentMedia[];
   posts: IncidentPost[];
@@ -48,15 +49,11 @@ export async function getIncidentReport(
 
   if (!event) return null;
 
-  const now = Date.now();
-  const boundary =
-    (event.convention && when(event.convention).clock?.end) ??
-    new Date(event.endAt ?? event.startAt).valueOf();
-  const lifecycle =
-    Number.isFinite(boundary) && boundary <= now ? "case_study" : "deployment";
+  const stop = publicDeployment(event);
+  const lifecycle = stop.past ? "case_study" : "deployment";
 
   if (lifecycle === "deployment")
-    return { event, media: [], posts: [], lifecycle };
+    return { event, stop, media: [], posts: [], lifecycle };
 
   const studies = await getCaseStudies();
 
@@ -67,6 +64,7 @@ export async function getIncidentReport(
   if (!supabaseAdminConfigured()) {
     return {
       event,
+      stop,
       caseStudy,
       media: [],
       posts: [],
@@ -127,6 +125,7 @@ export async function getIncidentReport(
 
   return {
     event,
+    stop,
     caseStudy,
     media,
     lifecycle,

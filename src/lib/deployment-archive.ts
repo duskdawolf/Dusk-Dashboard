@@ -1,48 +1,21 @@
 import { getChaosArchive } from "@/lib/repository";
-import type { ChaosArchiveItem } from "@/types";
+import { publicDeployment, chronology } from "@/lib/deployments/public";
 
 export type DeploymentArchiveMode = "future" | "past";
 
-function isPast(item: ChaosArchiveItem) {
-  const boundary = new Date(
-    item.event.endAt ?? item.event.startAt,
-  ).valueOf();
-
-  return Number.isFinite(boundary) && boundary < Date.now();
-}
-
-function matchesTag(item: ChaosArchiveItem, tag: string) {
-  if (!tag) return true;
-
-  const needle = tag.trim().toLowerCase();
-
-  return [
-    item.event.tag,
-    item.event.eventType,
-    item.event.quarter.toUpperCase(),
-  ].some(
-    (value) =>
-      String(value ?? "")
-        .trim()
-        .toLowerCase() === needle,
-  );
-}
-
-export async function getDeploymentArchive(
-  mode: DeploymentArchiveMode,
-  tag = "",
-) {
+export async function getDeploymentArchive(mode: DeploymentArchiveMode, tag = "") {
   const archive = await getChaosArchive();
-
+  const now = Date.now();
+  const needle = tag.trim().toLowerCase();
   return archive
-    .filter((item) =>
-      mode === "past" ? isPast(item) : !isPast(item),
+    .map((item) => ({ item, stop: publicDeployment(item.event, now) }))
+    .filter(({ stop }) => stop.past === (mode === "past"))
+    .filter(
+      ({ item: { event }, stop }) =>
+        !needle ||
+        [event.tag, event.eventType, stop.quarter].some(
+          (value) => value?.trim().toLowerCase() === needle,
+        ),
     )
-    .filter((item) => matchesTag(item, tag))
-    .sort((a, b) => {
-      const av = new Date(a.event.startAt).valueOf();
-      const bv = new Date(b.event.startAt).valueOf();
-
-      return mode === "past" ? bv - av : av - bv;
-    });
+    .sort((a, b) => (mode === "past" ? chronology(b.stop, a.stop) : chronology(a.stop, b.stop)));
 }

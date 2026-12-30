@@ -28,3 +28,9 @@ from convention_series cross join generate_series(1,4) n where slug='winter-harb
 insert into convention_editions(series_id,edition_key,name,edition_year)
 select id,'pending','Winter Harbor',2099 from convention_series where slug='winter-harbor';
 grant insert,update on convention_series_official_sources to service_role;
+
+-- Existing budget fields exercised by the Overview shortcut.
+alter table cost_entries add column event_id uuid references events(id),
+  add column owner_user_id uuid, add column currency text, add column source text,
+  add column cost_status text, add column category text, add column vendor text, add column description text;
+grant insert on cost_entries to service_role;

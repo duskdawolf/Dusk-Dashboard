@@ -21,6 +21,9 @@ export function NotificationBell({
           cache: "no-store",
         });
 
+        if (response.status === 401 || response.status === 403) {
+          window.clearInterval(interval);
+        }
         if (!response.ok) {
           if (!cancelled) setCount(null);
           return;
@@ -33,8 +36,8 @@ export function NotificationBell({
       }
     }
 
-    load();
     const interval = window.setInterval(load, 60_000);
+    load();
 
     return () => {
       cancelled = true;
@@ -56,10 +59,10 @@ export function NotificationBell({
       className={
         dashboard
           ? "ops-icon relative"
-          : "relative grid size-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.035] text-lg transition hover:border-dusk-aqua/30 hover:bg-dusk-aqua/10"
+          : "relative grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.035] text-lg transition hover:border-dusk-aqua/30 hover:bg-dusk-aqua/10"
       }
     >
-      {dashboard ? <Bell size={21} /> : <span aria-hidden>🔔</span>}
+      <Bell size={21} aria-hidden />
       {count != null && count > 0 ? (
         <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full border border-[#07101b] bg-dusk-pink px-1.5 py-0.5 text-[10px] font-black text-white">
           {count > 99 ? "99+" : count}

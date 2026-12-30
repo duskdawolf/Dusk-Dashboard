@@ -1,7 +1,7 @@
 import {
   editionFields,
   planFacts,
-  planTiming,
+  orderedPlans,
 } from "@/lib/deployments/plan-facts";
 import { requirePlanner } from "@/lib/deployments/activation";
 import { NextResponse } from "next/server";
@@ -34,27 +34,11 @@ export async function GET() {
         .filter((e) => !e.owner_user_id || e.owner_user_id === user.id)
         .map((event) => [event.id, planFacts(event)]),
     );
-    const now = Date.now();
-    const items = usablePreps
-      .filter((p) => eventMap.has(p.event_id))
-      .map((prep) => {
-        const event = eventMap.get(prep.event_id)!;
-        const clock = planTiming(event, now).clock;
-        return { ...prep, event, clock };
-      })
-      .sort((a, b) => {
-        // Current, upcoming, historical, then undated/withdrawn. A date-only
-        // edition remains current through the end of its local final day.
-        const group = (clock: typeof a.clock) =>
-          !clock ? 3 : clock.end < now ? 2 : clock.start > now ? 1 : 0;
-        const order = group(a.clock) - group(b.clock);
-        if (order) return order;
-        const delta = (a.clock?.start ?? 0) - (b.clock?.start ?? 0);
-        return (
-          (group(a.clock) === 1 ? delta : -delta) || a.id.localeCompare(b.id)
-        );
-      })
-      .map(({ clock, ...row }) => row);
+    const plans = usablePreps.flatMap((prep) => {
+      const event = eventMap.get(prep.event_id);
+      return event ? [{ ...prep, event }] : [];
+    });
+    const items = orderedPlans(plans).map(({ plan }) => plan);
 
     return NextResponse.json({ items });
   } catch (error) {

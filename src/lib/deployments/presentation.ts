@@ -53,6 +53,8 @@ export function when(t: Timing, now = Date.now()) {
   const days = Math.round(start.startOf("day").diff(today, "days").days);
   return {
     label,
+    year: label ? start.year : null,
+    month: label ? start.month : null,
     status,
     clock:
       !label || status
@@ -93,4 +95,18 @@ export function publicText(value: unknown) {
   )
     return "";
   return text;
+}
+
+// Universal Apple Maps links open the native app on iPhone. Use an explicit
+// destination only, never device location, booking notes or private IDs.
+export function venueMap(venue?: {
+  venue_address?: string | null;
+  venue_name?: string | null;
+  location?: string | null;
+} | null) {
+  const address = publicText(venue?.venue_address);
+  const name = publicText(venue?.venue_name);
+  const city = publicText(venue?.location);
+  const destination = address || (name && city && name !== city ? name + ", " + city : "");
+  return destination ? "https://maps.apple.com/?q=" + encodeURIComponent(destination) : "";
 }

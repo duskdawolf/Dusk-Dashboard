@@ -61,6 +61,7 @@ export function DashboardNav({
           src="/assets/logo-graffiti.png"
           alt="Dusk Induskries"
           width={1448}
+          sizes="70px"
           height={1086}
           priority
         />

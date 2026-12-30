@@ -1,3 +1,4 @@
+import { cache } from "react";
 import {
   deploymentImages,
   type PublicEdition,
@@ -29,7 +30,7 @@ function publicClient() {
   });
 }
 
-export async function getEvents(): Promise<EventItem[]> {
+export const getEvents = cache(async function getEvents(): Promise<EventItem[]> {
   if (!supabasePublicConfigured()) return seedEvents;
 
   const supabase = publicClient();
@@ -75,7 +76,7 @@ export async function getEvents(): Promise<EventItem[]> {
       imageCandidates: deploymentImages(image, edition),
     };
   });
-}
+});
 
 export async function getSocialLinks(): Promise<SocialLink[]> {
   if (!supabasePublicConfigured()) return seedSocialLinks;

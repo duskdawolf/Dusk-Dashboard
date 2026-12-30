@@ -1,13 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { when } from "@/lib/deployments/presentation";
+import { QuickEntry } from "@/components/deployments/QuickEntry";
+import { ConfirmationCode } from "@/components/deployments/ConfirmationCode";
+import { venueMap, when } from "@/lib/deployments/presentation";
 import { DonkTossAction } from "@/components/donk-toss/DonkTossAction";
 import { DirectoryFreshnessButton } from "@/components/convention-directory/DirectoryFreshnessButton";
 import { ConventionInformation } from "@/components/convention-directory/ConventionInformation";
-import type { PublicEdition } from "@/lib/convention-directory/model";
+import {
+  safePublicUrl,
+  type PublicEdition,
+} from "@/lib/convention-directory/model";
 import { useSearchParams } from "next/navigation";
-import { Check, Plus, Search } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarRange,
+  Check,
+  Globe,
+  Luggage,
+  MapPin,
+  Pencil,
+  Plus,
+  Radio,
+  Search,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Alpha8ChaosCard } from "./Alpha8ChaosCard";
 import { Alpha8NextStopCard } from "./Alpha8NextStopCard";
@@ -88,6 +104,14 @@ function niceDate(value?: string | null) {
     day: "numeric",
     year: "numeric",
   }).format(date);
+}
+
+function jumpTo(id: string) {
+  const section = document.getElementById(id);
+  if (!(section instanceof HTMLDetailsElement)) return;
+  section.open = true;
+  section.querySelector("summary")?.focus({ preventScroll: true });
+  section.scrollIntoView({ block: "start" });
 }
 
 function completedTask(status: unknown) {
@@ -291,6 +315,8 @@ export function Alpha8ConventionWorkspace() {
 
   const event = summary?.event ?? currentOption.event;
   const official = summary?.convention;
+  const map = venueMap(official);
+  const schedule = safePublicUrl(official?.schedule_url);
   const dates = when(official || event || {}).label;
   const prep = summary?.prep;
   const metrics = summary?.metrics;
@@ -369,7 +395,8 @@ export function Alpha8ConventionWorkspace() {
             <>
               <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
                 <span className="capitalize">
-                  {prep?.status} · {event?.published ? "Published" : "Private"}
+                  {prep?.status?.replaceAll("_", " ")} ·{" "}
+                  {event?.published ? "Published" : "Private"}
                 </span>
                 <strong className="text-dusk-aqua">{readiness}% ready</strong>
               </div>
@@ -378,38 +405,71 @@ export function Alpha8ConventionWorkspace() {
               </div>
             </>
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {editionId && (
-            <DonkTossAction key={editionId} editionId={editionId} />
-          )}
-          <button
-            className="ops-quiet"
-            disabled={!summary}
-            onClick={() => setEditor({ mode: "event", record: event })}
-          >
-            Edit plan
-          </button>
-          <Link className="ops-quiet" href="/dashboard/events">
-            Events
-          </Link>
           {summary && (
+            <nav aria-label="Convention shortcuts" className="plan-shortcuts">
+              <button
+                type="button"
+                aria-label="Travel & badge"
+                onClick={() => jumpTo("travel")}
+              >
+                <Luggage aria-hidden />
+                Travel
+              </button>
+              <button type="button" onClick={() => jumpTo("schedule")}>
+                <CalendarDays aria-hidden />
+                My schedule
+              </button>
+              {map && (
+                <a href={map} target="_blank" rel="noreferrer">
+                  <MapPin aria-hidden />
+                  Venue map
+                </a>
+              )}
+              {schedule && (
+                <a href={schedule} target="_blank" rel="noreferrer">
+                  <CalendarRange aria-hidden />
+                  Con schedule
+                </a>
+              )}
+            </nav>
+          )}
+        </div>
+        {summary && (
+          <QuickEntry
+            key={selected}
+            prep={selected}
+            title={event.title}
+            tasks={summary.tasks}
+            workspace={{ hotels: official?.hotels, refresh }}
+          />
+        )}
+        {summary && (
+          <div className="plan-actions">
+            <button
+              type="button"
+              onClick={() => setEditor({ mode: "event", record: event })}
+            >
+              <Pencil aria-hidden />
+              Edit plan
+            </button>
             <Link
-              className="ops-quiet"
               href={"/dashboard/posts?eventId=" + summary.event.id + "#compose"}
             >
+              <Radio aria-hidden />
               Draft post
             </Link>
-          )}
-          {summary?.event?.published && summary.event.slug && (
-            <Link
-              className="ops-quiet"
-              href={"/deployments/" + encodeURIComponent(summary.event.slug)}
-            >
-              View public page
-            </Link>
-          )}
-        </div>
+            {summary.event.published && summary.event.slug && (
+              <Link
+                aria-label="View public page"
+                href={"/deployments/" + encodeURIComponent(summary.event.slug)}
+              >
+                <Globe aria-hidden />
+                Public page
+              </Link>
+            )}
+          </div>
+        )}
+        {editionId && <DonkTossAction key={editionId} editionId={editionId} />}
       </header>
       {error && (
         <div className="ops-alert" role="alert">
@@ -430,25 +490,6 @@ export function Alpha8ConventionWorkspace() {
       )}
       {summary && (
         <>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-            {(
-              [
-                ["task", "Task"],
-                ["packing", "Pack"],
-                ["hotel", "Hotel"],
-                ["cost", "Cost"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                className="ops-quiet !gap-1 !px-1"
-                key={mode}
-                onClick={() => setEditor({ mode })}
-              >
-                <Plus size={16} />
-                {label}
-              </button>
-            ))}
-          </div>
           {metrics?.taskDoneCount || metrics?.packedCount ? (
             <button
               className="ops-quiet justify-self-start"
@@ -596,6 +637,9 @@ export function Alpha8ConventionWorkspace() {
                       {t}
                     </Link>
                   ))}
+                  <Link href="/dashboard/events" className="ops-quiet">
+                    Events
+                  </Link>
                   <Link href="/dashboard/media" className="ops-quiet">
                     Media Library
                   </Link>
@@ -661,6 +705,7 @@ export function Alpha8ConventionWorkspace() {
               </DisclosureCard>
 
               <DisclosureCard
+                id="travel"
                 title="Travel, Hotel & Badge"
                 summary={travelSummary}
                 actions={
@@ -705,6 +750,17 @@ export function Alpha8ConventionWorkspace() {
                             : "Dates not set"}
                           {row.cost_cents ? ` · ${money(row.cost_cents)}` : ""}
                         </div>
+                        {venueMap({ venue_address: row.address }) && (
+                          <a
+                            className="ops-quiet mt-2 w-fit"
+                            href={venueMap({ venue_address: row.address })}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Hotel map
+                          </a>
+                        )}
+                        <ConfirmationCode code={row.confirmation_code} />
                       </div>
                       <EditButton
                         onClick={() =>
@@ -730,6 +786,7 @@ export function Alpha8ConventionWorkspace() {
                           {row.status}
                           {row.cost_cents ? ` · ${money(row.cost_cents)}` : ""}
                         </div>
+                        <ConfirmationCode code={row.confirmation_code} />
                       </div>
                       <EditButton
                         onClick={() =>
@@ -752,6 +809,7 @@ export function Alpha8ConventionWorkspace() {
                               segment.destination ?? "?"
                             }`
                           : ""}
+                        <ConfirmationCode code={segment.confirmation_code} />
                       </div>
                       <EditButton
                         onClick={() =>
@@ -772,6 +830,7 @@ export function Alpha8ConventionWorkspace() {
               </DisclosureCard>
 
               <DisclosureCard
+                id="schedule"
                 title="Schedule & Appearances"
                 summary={`${summary?.subEvents?.length ?? 0} schedule items · ${metrics?.publicSubEventCount ?? 0} public appearances`}
               >
@@ -906,6 +965,7 @@ export function Alpha8ConventionWorkspace() {
         <Alpha8WorkspaceEditor
           conPrepId={selected}
           mode={editor.mode}
+          planTitle={event?.title}
           record={editor.record ?? null}
           tasks={summary?.tasks ?? []}
           convention={summary?.convention}

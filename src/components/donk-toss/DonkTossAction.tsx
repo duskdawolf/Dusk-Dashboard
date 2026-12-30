@@ -28,7 +28,8 @@ export function DonkTossAction({ editionId }: { editionId: string }) {
   if (!action) return null;
   if (typeof action === "string")
     return (
-      <Link href={"/dashboard/donk-toss?editionId=" + editionId} className="ops-quiet">
+      <Link href={"/dashboard/donk-toss?editionId=" + editionId} className="ops-quiet w-full">
+        <img src="/donk-toss/mark.svg" width={24} height={24} alt="" />
         {action === "setup" ? "Set Up Donk Toss" : "Check Donk Toss access"}
       </Link>
     );

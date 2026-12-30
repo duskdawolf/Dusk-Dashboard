@@ -1,3 +1,4 @@
+import { SharePage } from "@/components/deployments/SharePage";
 import { cache } from "react";
 import { ArrowLeft, CalendarDays, MapPin, Timer } from "lucide-react";
 import Link from "next/link";
@@ -13,12 +14,7 @@ import {
   DIRECTORY_PLACEHOLDER,
   safePublicUrl,
 } from "@/lib/convention-directory/model";
-import {
-  localTime,
-  publicText as text,
-  timeZone,
-  when,
-} from "@/lib/deployments/presentation";
+import { localTime, publicText as text } from "@/lib/deployments/presentation";
 import "./edition.css";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -29,15 +25,11 @@ export async function generateMetadata({ params }: Props) {
   const report = await reportFor((await params).slug);
   if (!report) return {};
   const { event } = report;
-  const title = text(event.title);
+  const { title, location } = report.stop;
   const image = event.imageCandidates?.find((src) => safePublicUrl(src));
   const description =
     text(event.description) ||
-    [
-      title,
-      text(event.convention?.location || event.location),
-      "A field trip with Dusk Induskries.",
-    ]
+    [title, location, "A field trip with Dusk Induskries."]
       .filter(Boolean)
       .join(" · ");
   return {
@@ -53,17 +45,7 @@ export default async function DeploymentPage({ params }: Props) {
   const { event, caseStudy, media, posts, lifecycle } = report;
   const edition = event.convention;
   const past = lifecycle === "case_study";
-  const zone = timeZone(
-    edition?.timezone || process.env.DUSK_HOME_TIMEZONE || "America/New_York",
-  );
-  const timing = when(
-    edition || { start_at: event.startAt, end_at: event.endAt, timezone: zone },
-  );
-  const name = text(edition?.name) || text(event.title) || "Dusk on tour";
-  const year = edition?.edition_year;
-  const title = year && !name.includes(String(year)) ? name + " " + year : name;
-  const location = text(edition?.location) || text(event.location);
-  const description = text(event.description);
+  const { zone, timing, name, title, location, description } = report.stop;
   const announcement = text(event.title);
   const customTitle =
     announcement &&
@@ -110,13 +92,16 @@ export default async function DeploymentPage({ params }: Props) {
             ". Expect big paws, questionable decisions and a very professional amount of chaos.";
   return (
     <main className="con-page">
-      <Link
-        className="con-back"
-        href={past ? "/deployments/past" : "/deployments/future"}
-      >
-        <ArrowLeft size={18} />
-        {past ? "Case studies" : "Upcoming deployments"}
-      </Link>
+      <div className="con-tools">
+        <Link
+          className="con-back"
+          href={past ? "/deployments/past" : "/deployments/future"}
+        >
+          <ArrowLeft size={18} />
+          {past ? "Case studies" : "Upcoming deployments"}
+        </Link>
+        <SharePage title={title} href={report.stop.href} />
+      </div>
       <header className="con-hero">
         <EditionArt images={pictures} logos={logos} />
         <div className="con-title">

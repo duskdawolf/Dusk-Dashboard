@@ -7,7 +7,7 @@ export const metadata = { title: "Donk Toss" };
 
 export default function DonkTossPage() {
   return (
-    <main className="mx-auto w-[min(1220px,calc(100%-32px))] py-16">
+    <main className="site-section">
       <DonkHero />
       {publicTournamentsEnabled() && (
         <>

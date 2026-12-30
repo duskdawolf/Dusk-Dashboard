@@ -1,92 +1,49 @@
-import { DeploymentImage } from "@/components/convention-directory/DeploymentImage";
 import Link from "next/link";
+import { ArrowUpRight, PawPrint } from "lucide-react";
+import { DeploymentImage } from "@/components/convention-directory/DeploymentImage";
+import { DIRECTORY_PLACEHOLDER } from "@/lib/convention-directory/model";
+import type { PublicDeployment } from "@/lib/deployments/public";
+import { publicText } from "@/lib/deployments/presentation";
 import type { ChaosArchiveItem } from "@/types";
-
-function dateLabel(startAt: string, endAt?: string) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-
-  const start = new Date(startAt);
-  if (!endAt) return formatter.format(start);
-
-  const end = new Date(endAt);
-
-  return formatter.format(start) === formatter.format(end)
-    ? formatter.format(start)
-    : `${formatter.format(start)} – ${formatter.format(end)}`;
-}
 
 export function DeploymentArchiveCard({
   item,
-  mode,
+  stop,
 }: {
   item: ChaosArchiveItem;
-  mode: "future" | "past";
+  stop: PublicDeployment;
 }) {
-  const { event, caseStudy } = item;
+  const { event, caseStudy, mediaCount } = item;
+  const { title, timing, past, location, href } = stop;
+  const images = [
+    event.eventType !== "convention" && item.coverImage,
+    ...(event.imageCandidates ?? []),
+  ].filter((url): url is string => !!url && url !== DIRECTORY_PLACEHOLDER);
+  const intro = (past && publicText(caseStudy?.outcome)) || stop.description;
 
   return (
-    <Link
-      href={`/deployments/${event.slug}`}
-      className="group overflow-hidden rounded-3xl border border-dusk-line bg-dusk-panel shadow-dusk transition hover:-translate-y-1 hover:border-dusk-aqua/35"
-    >
-      <div className="relative aspect-video overflow-hidden bg-[#091321]">
-        <DeploymentImage
-          images={
-            event.eventType === "convention"
-              ? event.imageCandidates
-              : [item.coverImage, ...(event.imageCandidates ?? [])].filter(
-                  (s): s is string => Boolean(s),
-                )
-          }
-          alt={event.title}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-        />
-
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07101b] to-transparent p-5 pt-16">
-          <span className="rounded-full border border-dusk-aqua/25 bg-[#07101b]/80 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-dusk-aqua backdrop-blur">
-            {mode === "future" ? "TACTICAL DEPLOYMENT PLAN" : "CASE STUDY"}
-          </span>
+    <Link href={href} className="tour-card">
+      {images.length > 0 ? (
+        <DeploymentImage images={images} alt="" className="tour-cover" />
+      ) : (
+        <div className="tour-cover tour-placeholder" aria-hidden>
+          <PawPrint />
+          <span>{publicText(event.tag) || "Dusk Induskries"}</span>
         </div>
-      </div>
-
-      <div className="p-5">
-        <div className="eyebrow">{event.tag}</div>
-        <h2 className="mt-1 text-2xl font-black">{event.title}</h2>
-        <p className="mt-2 text-sm font-bold text-slate-300">
-          {dateLabel(event.startAt, event.endAt)}
-        </p>
-
-        {event.location ? (
-          <p className="mt-1 text-sm text-slate-500">{event.location}</p>
-        ) : null}
-
-        <p className="mt-4 line-clamp-3 text-sm text-slate-400">
-          {mode === "past"
-            ? caseStudy?.outcome ||
-              event.description ||
-              "Historical deployment record established."
-            : event.description || "Forward deployment record established."}
-        </p>
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            <span className="tag !mt-0">{event.eventType}</span>
-            {mode === "past" ? (
-              <span className="tag !mt-0">
-                {item.mediaCount} evidence file
-                {item.mediaCount === 1 ? "" : "s"}
-              </span>
-            ) : null}
-          </div>
-
-          <span className="text-sm font-black text-dusk-aqua">
-            {mode === "future" ? "OPEN DEPLOYMENT PLAN →" : "OPEN CASE STUDY →"}
+      )}
+      <div className="tour-caption">
+        <p>{[timing.status, timing.label].filter(Boolean).join(" · ") || "Dates to come"}</p>
+        <h2>
+          {title}
+          <ArrowUpRight aria-hidden />
+        </h2>
+        {location && <p>{location}</p>}
+        {intro && <p className="mt-3 line-clamp-2">{intro}</p>}
+        {past && mediaCount > 0 && (
+          <span>
+            {mediaCount} {mediaCount === 1 ? "file" : "files"}
           </span>
-        </div>
+        )}
       </div>
     </Link>
   );
